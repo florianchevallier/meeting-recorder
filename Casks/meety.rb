@@ -1,6 +1,6 @@
 cask "meety" do
-  version "0.12.0"
-  sha256 "ba11120850868a67b0b18f4b400a5406c0ae3cd0789f2a5bbf13cb764b46974b"
+  version "0.12.1"
+  sha256 "d21e79fe8d93f0ff46a0726c7e7165f668212b93d13cdadb84c3735f4608e90d"
 
   url "https://github.com/florianchevallier/meeting-recorder/releases/download/v#{version}/Meety-#{version}.dmg"
   name "Meety"
