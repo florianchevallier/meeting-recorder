@@ -14,9 +14,9 @@ enum Constants {
         static let menuWidth: CGFloat = 280
 
         // Settings Window
-        static let windowInitialWidth: CGFloat = 600
+        static let windowInitialWidth: CGFloat = 720
         static let windowInitialHeight: CGFloat = 500
-        static let windowMinWidth: CGFloat = 500
+        static let windowMinWidth: CGFloat = 680
         static let windowMinHeight: CGFloat = 400
         static let windowMaxWidth: CGFloat = 800
         static let windowMaxHeight: CGFloat = 700

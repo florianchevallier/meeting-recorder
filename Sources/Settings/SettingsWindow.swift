@@ -58,9 +58,9 @@ struct SettingsWindow: View {
                 .tag(SettingsTab.mcp)
         }
         .frame(
-            minWidth: 520,
-            idealWidth: 600,
-            maxWidth: 780,
+            minWidth: Constants.UI.windowMinWidth,
+            idealWidth: Constants.UI.windowInitialWidth,
+            maxWidth: Constants.UI.windowMaxWidth,
             minHeight: 420,
             idealHeight: 520,
             maxHeight: 720
