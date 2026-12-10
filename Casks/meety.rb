@@ -26,14 +26,16 @@ cask "meety" do
 
   caveats <<~EOS
     Launch Meety from /Applications (open /Applications/Meety.app) and look for
-    the 🎤 icon in your menu bar.
+    the waveform icon in your menu bar.
 
-    On first launch Meety guides you through 3 permissions:
+    On first launch Meety guides you through its permissions:
       1. Microphone - record your voice
       2. System Audio Recording - capture system audio (Teams, Zoom, etc.)
       3. Accessibility - auto-detect Teams meetings
 
-    Recordings are saved to ~/Documents/meeting_*.m4a
+      4. Calendar (optional) - name recordings after your meetings
+
+    Recordings are saved to ~/Library/Application Support/Meety/Recordings/
     Help: https://github.com/florianchevallier/meeting-recorder#readme
   EOS
 end
