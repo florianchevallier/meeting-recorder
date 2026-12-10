@@ -66,7 +66,10 @@ struct GeneralSettingsTab: View {
 
     @ViewBuilder
     private var openAtLogin: some View {
-        Toggle(isOn: Binding(get: { loginStatus != .notRegistered && loginStatus != .notFound }, set: setOpenAtLogin)) {
+        Toggle(
+            isOn: Binding(
+                get: { loginStatus != .notRegistered && loginStatus != .notFound }, set: { setOpenAtLogin($0) })
+        ) {
             Text(L10n.settingsGeneralLoginTitle)
             Text(L10n.settingsGeneralLoginSubtitle)
         }
