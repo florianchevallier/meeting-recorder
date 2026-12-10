@@ -31,7 +31,6 @@ struct AppDependencies {
         )
         let transcription = TranscriptionCoordinator(settings: settings)
         let live = LiveTranscriptionCoordinator(settings: settings)
-        let livePanelController = LiveTranscriptPanelController(live: live)
         let coordinator = RecordingCoordinator(
             settings: settings,
             permissionMonitor: permissionMonitor,
@@ -51,13 +50,12 @@ struct AppDependencies {
             permissionMonitor: permissionMonitor,
             calendar: calendar
         )
-        let speakerNamesWindowController = SpeakerNamesWindowController()
+        let livePanelController = LiveTranscriptPanelController(
+            live: live, settings: settings, onOpenSettings: { settingsWindowController.show(tab: .transcription) })
         let libraryWindowController = LibraryWindowController(
-            calendar: calendar,
-            transcription: transcription,
-            settings: settings,
-            speakerNamesWindowController: speakerNamesWindowController
-        )
+            calendar: calendar, transcription: transcription, settings: settings,
+            onOpenAssistantSettings: { settingsWindowController.show(tab: .mcp) })
+        let speakerNamesWindowController = SpeakerNamesWindowController(onSaved: libraryWindowController.reload)
         let statusBarController = StatusBarController(
             coordinator: coordinator,
             permissionMonitor: permissionMonitor,
@@ -68,10 +66,7 @@ struct AppDependencies {
             libraryWindowController: libraryWindowController,
             livePanelController: livePanelController
         )
-        let onboardingCoordinator = OnboardingCoordinator(
-            permissionMonitor: permissionMonitor,
-            settingsWindowController: settingsWindowController
-        )
+        let onboardingCoordinator = OnboardingCoordinator(permissionMonitor: permissionMonitor)
 
         self.settings = settings
         self.permissionMonitor = permissionMonitor

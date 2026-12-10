@@ -24,8 +24,9 @@ struct WhisperAPIClient: Sendable {
     // MARK: - Start Transcription
 
     /// Upload the audio file. The multipart body is written to a temporary file
-    /// and streamed from disk.
-    func startTranscription(
+    /// and streamed from disk. `@concurrent`: writing that body copies the whole recording, keep it
+    /// off the caller's actor (the main actor for `TranscriptionCoordinator`).
+    @concurrent func startTranscription(
         audioFileURL: URL,
         parameters: TranscriptionRequest
     ) async throws -> TranscriptionJobResponse {

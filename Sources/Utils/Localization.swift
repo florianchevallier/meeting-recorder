@@ -56,19 +56,12 @@ extension String {
 // MARK: - Localized Strings
 extension L10n {
     // MARK: - App Info
-    static let appName = "app.name".localized
-    static let appSubtitle = "app.subtitle".localized
 
     // MARK: - Status
     static let statusReady = "status.ready".localized
     static let statusRecording = "status.recording".localized
     static let statusTeamsDetected = "status.teams_detected".localized
-    static let statusTeamsActive = "status.teams_active".localized
-    static let statusIdle = "status.idle".localized
     static let statusFinishing = "status.finishing".localized
-    static let statusRecordingShort = "status.recording_short".localized
-    static let statusTeamsShort = "status.teams_short".localized
-    static let statusFinishingShort = "status.finishing_short".localized
     static let statusStarting = "status.starting".localized
     static let statusReconnecting = "status.reconnecting".localized
     static let statusWaitingSystemAudio = "status.waiting_system_audio".localized
@@ -87,10 +80,6 @@ extension L10n {
 
     // MARK: - Teams Detection
     static let teamsMeetingActive = "teams.meeting_active".localized
-
-    // MARK: - Audio Sources
-    static let audioMicrophone = "audio.microphone".localized
-    static let audioSystem = "audio.system".localized
 
     // MARK: - Permissions
     static let permissionMicrophoneTitle = "permission.microphone.title".localized
@@ -137,7 +126,7 @@ extension L10n {
         "error.capture.writer".localized(detail)
     }
     static let errorCaptureDiskFull = "error.capture.disk_full".localized
-    static let errorCaptureDocumentsUnavailable = "error.capture.documents_unavailable".localized
+    static let errorCaptureRecordingsUnavailable = "error.capture.recordings_unavailable".localized
     static let errorCaptureAlreadyRecording = "error.capture.already_recording".localized
     static let errorCaptureNotRecording = "error.capture.not_recording".localized
     static let errorCaptureStalled = "error.capture.stalled".localized
@@ -148,7 +137,6 @@ extension L10n {
     static let onboardingWelcome = "onboarding.welcome".localized
     static let onboardingDescription = "onboarding.description".localized
     static let onboardingButtonStart = "onboarding.button.start".localized
-    static let onboardingButtonRequestAll = "onboarding.button.request_all".localized
     static let onboardingButtonSkip = "onboarding.button.skip".localized
     static let onboardingButtonOpenPreferences = "onboarding.button.open_preferences".localized
     static let onboardingButtonAuthorize = "onboarding.button.authorize".localized
@@ -165,7 +153,6 @@ extension L10n {
     static let settingsTabGeneral = "settings.tab.general".localized
     static let settingsTabTranscription = "settings.tab.transcription".localized
     static let settingsTabPermissions = "settings.tab.permissions".localized
-    static let settingsWindowTitle = "settings.window.title".localized
 
     // MARK: - Status Bar Menu
     static let menuTranscriptionRunning = "menu.transcription.running".localized
@@ -173,7 +160,9 @@ extension L10n {
     static let menuTranscriptionCancel = "menu.transcription.cancel".localized
     static let menuTranscriptionRetry = "menu.transcription.retry".localized
     static func menuTranscriptionQueued(_ count: Int) -> String {
-        L10n.string("menu.transcription.queued", count)
+        count == 1
+            ? L10n.string("menu.transcription.queued.one", count)
+            : L10n.string("menu.transcription.queued.other", count)
     }
 
     // MARK: - Transcript
@@ -187,8 +176,7 @@ extension L10n {
     static let speakersWindowTitle = "speakers.window.title".localized
     static let speakersHelp = "speakers.help".localized
     static let speakersNamePlaceholder = "speakers.name_placeholder".localized
-    static let speakersParticipants = "speakers.participants".localized
-    static let speakersSave = "speakers.save".localized
+    static let speakersDone = "speakers.done".localized
     static let speakersCancel = "speakers.cancel".localized
     static let speakersUnavailable = "speakers.unavailable".localized
     static let menuErrorOpenPrivacySettings = "menu.error.open_privacy_settings".localized
@@ -236,24 +224,17 @@ extension L10n {
     }
 
     // MARK: - Settings - General
-    static let settingsGeneralHeaderTitle = "settings.general.header.title".localized
-    static let settingsGeneralHeaderSubtitle = "settings.general.header.subtitle".localized
     static let settingsGeneralAutoRecordingTitle = "settings.general.auto_recording.title".localized
     static let settingsGeneralAutoRecordingSubtitle = "settings.general.auto_recording.subtitle".localized
     static let settingsGeneralAutoJoinTitle = "settings.general.auto_join.title".localized
-    static let settingsGeneralAutoJoinSubtitle = "settings.general.auto_join.subtitle".localized
     static let settingsGeneralTranscriptionTitle = "settings.general.transcription.title".localized
     static let settingsGeneralTranscriptionSubtitle = "settings.general.transcription.subtitle".localized
     static let settingsGeneralTranscriptionOnlyMeetingTitle =
         "settings.general.transcription_only_meeting.title".localized
     static let settingsGeneralTranscriptionOnlyMeetingSubtitle =
         "settings.general.transcription_only_meeting.subtitle".localized
-    static let settingsGeneralQuitTitle = "settings.general.quit.title".localized
-    static let settingsGeneralQuitSubtitle = "settings.general.quit.subtitle".localized
 
     // MARK: - Settings - Transcription
-    static let settingsTranscriptionHeaderTitle = "settings.transcription.header.title".localized
-    static let settingsTranscriptionHeaderSubtitle = "settings.transcription.header.subtitle".localized
     static let settingsTranscriptionApiTitle = "settings.transcription.api.title".localized
     static let settingsTranscriptionApiPlaceholder = "settings.transcription.api.placeholder".localized
     static let settingsTranscriptionApiInvalid = "settings.transcription.api.invalid".localized
@@ -264,13 +245,14 @@ extension L10n {
     static let settingsTranscriptionLanguageHelp = "settings.transcription.language.help".localized
     static let settingsTranscriptionSpeakersTitle = "settings.transcription.speakers.title".localized
     static let settingsTranscriptionSpeakersHelp = "settings.transcription.speakers.help".localized
-    static let settingsTranscriptionSpeakersCountFormat = "settings.transcription.speakers.count".localized
-    static let settingsTranscriptionComputeTitle = "settings.transcription.compute.title".localized
-    static let settingsTranscriptionComputeHelp = "settings.transcription.compute.help".localized
+    static func settingsTranscriptionSpeakersCount(_ count: Int) -> String {
+        count > 1
+            ? "settings.transcription.speakers.count.other".localized(count)
+            : "settings.transcription.speakers.count.one".localized(count)
+    }
     static let settingsTranscriptionReset = "settings.transcription.reset".localized
     static let settingsTranscriptionApiKeyTitle = "settings.transcription.api_key.title".localized
     static let settingsTranscriptionApiKeyPlaceholder = "settings.transcription.api_key.placeholder".localized
-    static let settingsTranscriptionApiKeyHelp = "settings.transcription.api_key.help".localized
     static let settingsTranscriptionGlossaryTitle = "settings.transcription.glossary.title".localized
     static let settingsTranscriptionGlossaryPlaceholder = "settings.transcription.glossary.placeholder".localized
     static let settingsTranscriptionGlossaryHelp = "settings.transcription.glossary.help".localized
@@ -294,10 +276,6 @@ extension L10n {
     static let settingsPackEditorHelp = "settings.transcription.pack_editor.help".localized
     static let settingsPackEditorSave = "settings.transcription.pack_editor.save".localized
     static let settingsPackEditorCancel = "settings.transcription.pack_editor.cancel".localized
-
-    // MARK: - Settings - Permissions
-    static let settingsPermissionsHeaderTitle = "settings.permissions.header.title".localized
-    static let settingsPermissionsHeaderSubtitle = "settings.permissions.header.subtitle".localized
 }
 
 // MARK: - Calendar
@@ -332,8 +310,6 @@ extension L10n {
     }
 
     static let settingsTabCalendar = "settings.tab.calendar".localized
-    static let settingsCalendarHeaderTitle = "settings.calendar.header.title".localized
-    static let settingsCalendarHeaderSubtitle = "settings.calendar.header.subtitle".localized
     static let settingsCalendarEnabledTitle = "settings.calendar.enabled.title".localized
     static let settingsCalendarEnabledSubtitle = "settings.calendar.enabled.subtitle".localized
     static let settingsCalendarRemindersTitle = "settings.calendar.reminders.title".localized
@@ -360,7 +336,16 @@ extension L10n {
     }
     static let liveStatusIdle = "live.status.idle".localized
     static let liveStatusPreparing = "live.status.preparing".localized
+    static let liveStatusPreparingShort = "live.status.preparing.short".localized
+    static let liveChangeLanguage = "live.change_language".localized
+    static let livePlaceholderListeningCaption = "live.placeholder.listening.caption".localized
     static let liveStatusRunning = "live.status.running".localized
+    static let liveStatusRunningHelp = "live.status.running.help".localized
+    static let liveStatusUnavailable = "live.status.unavailable".localized
+    static let liveCopied = "live.copied".localized
+    static let liveCopyMarkdown = "live.copy.markdown".localized
+    static func liveCopyHelp(_ minutes: Int) -> String { L10n.string("live.copy.help", minutes) }
+    static let liveOpenSettings = "live.open_settings".localized
     static let livePlaceholderIdle = "live.placeholder.idle".localized
     static let livePlaceholderListening = "live.placeholder.listening".localized
     static let actionLiveTranscript = "action.live_transcript".localized
@@ -375,8 +360,6 @@ extension L10n {
     }
 
     static let settingsTabMcp = "settings.tab.mcp".localized
-    static let settingsMcpHeaderTitle = "settings.mcp.header.title".localized
-    static let settingsMcpHeaderSubtitle = "settings.mcp.header.subtitle".localized
     static let settingsMcpToolsTitle = "settings.mcp.tools.title".localized
     static let settingsMcpToolsBody = "settings.mcp.tools.body".localized
     static let settingsMcpClaudeCodeTitle = "settings.mcp.claude_code.title".localized
@@ -386,4 +369,15 @@ extension L10n {
     static let settingsMcpNote = "settings.mcp.note".localized
     static let settingsMcpCopy = "settings.mcp.copy".localized
     static let settingsMcpCopied = "settings.mcp.copied".localized
+
+    // Live terms
+    static let settingsGeneralMentionTitle = "settings.general.mention.title".localized
+    static let settingsGeneralMentionSubtitle = "settings.general.mention.subtitle".localized
+    static let settingsGeneralMentionNicknames = "settings.general.mention.nicknames".localized
+    static let settingsGeneralMentionNicknamesPrompt = "settings.general.mention.nicknames.prompt".localized
+    static let liveMentionTitle = "live.mention.title".localized
+    static let liveMentionAccessibility = "live.mention.accessibility".localized
+    static func liveMentionBody(_ name: String, _ time: String) -> String {
+        L10n.string("live.mention.body", name, time)
+    }
 }

@@ -1,69 +1,40 @@
 import SwiftUI
-import AppKit
 
-struct SettingsWindow: View {
-    enum SettingsTab: Int {
-        case general = 0
-        case transcription = 1
-        case permissions = 2
-        case calendar = 3
-        case mcp = 4
-    }
+/// Namespace of the settings window's tabs (the window itself is `SettingsWindowController`).
+enum SettingsWindow {
+    /// In toolbar order.
+    enum SettingsTab: CaseIterable {
+        case general
+        case transcription
+        case calendar
+        case mcp
+        case permissions
 
-    private let settings: SettingsStore
-    private let permissionMonitor: PermissionMonitor
-    private let calendar: CalendarMonitor
-    @Bindable private var model: SettingsWindowModel
-
-    init(
-        settings: SettingsStore, permissionMonitor: PermissionMonitor, calendar: CalendarMonitor,
-        model: SettingsWindowModel
-    ) {
-        self.settings = settings
-        self.permissionMonitor = permissionMonitor
-        self.calendar = calendar
-        self.model = model
-    }
-
-    var body: some View {
-        TabView(selection: $model.selectedTab) {
-            GeneralSettingsTab(settings: settings)
-                .tabItem {
-                    Label(L10n.settingsTabGeneral, systemImage: "gearshape")
-                }
-                .tag(SettingsTab.general)
-
-            TranscriptionSettingsTab(settings: settings)
-                .tabItem {
-                    Label(L10n.settingsTabTranscription, systemImage: "waveform")
-                }
-                .tag(SettingsTab.transcription)
-
-            CalendarSettingsTab(settings: settings, permissionMonitor: permissionMonitor, calendar: calendar)
-                .tabItem {
-                    Label(L10n.settingsTabCalendar, systemImage: "calendar")
-                }
-                .tag(SettingsTab.calendar)
-
-            PermissionsSettingsTab(permissionMonitor: permissionMonitor)
-                .tabItem {
-                    Label(L10n.settingsTabPermissions, systemImage: "lock.shield")
-                }
-                .tag(SettingsTab.permissions)
-
-            MCPSettingsTab()
-                .tabItem {
-                    Label(L10n.settingsTabMcp, systemImage: "sparkles")
-                }
-                .tag(SettingsTab.mcp)
+        var title: String {
+            switch self {
+            case .general: L10n.settingsTabGeneral
+            case .transcription: L10n.settingsTabTranscription
+            case .calendar: L10n.settingsTabCalendar
+            case .mcp: L10n.settingsTabMcp
+            case .permissions: L10n.settingsTabPermissions
+            }
         }
-        .frame(
-            minWidth: Constants.UI.windowMinWidth,
-            idealWidth: Constants.UI.windowInitialWidth,
-            maxWidth: Constants.UI.windowMaxWidth,
-            minHeight: 420,
-            idealHeight: 520,
-            maxHeight: 720
-        )
+
+        var icon: String {
+            switch self {
+            case .general: "gearshape"
+            case .transcription: "waveform"
+            case .calendar: "calendar"
+            case .mcp: "sparkles"
+            case .permissions: "lock.shield"
+            }
+        }
+    }
+}
+
+extension View {
+    /// Fixed width; the window takes the tab's height, capped (the grouped form scrolls past it).
+    func settingsTabFrame() -> some View {
+        frame(width: Constants.UI.settingsWidth).frame(maxHeight: Constants.UI.settingsMaxHeight)
     }
 }

@@ -102,9 +102,19 @@ struct TranscriptionProgressTests {
         TranscriptionStateReducer.reduce(&state, .prepare)
         TranscriptionStateReducer.reduce(&state, .progressMessage("[2026-09-22T20:41:29.945Z] [80%] - Diarisation..."))
         #expect(state.percent == 80)
+        #expect(state.progress == L10n.transcriptionStepSpeakers)
         TranscriptionStateReducer.reduce(&state, .progressMessage("[2026-09-22T20:41:30.000Z] loading model"))
+        #expect(state.progress == "loading model")
         #expect(state.percent == 80)
         TranscriptionStateReducer.reduce(&state, .jobCreated("next"))
         #expect(state.percent == nil)
+    }
+
+    @Test("Server steps are shown in the app's language; unknown lines as they are")
+    func localizedSteps() {
+        #expect(TranscriptionProgress.localizedStep("Diarisation...") == L10n.transcriptionStepSpeakers)
+        #expect(TranscriptionProgress.localizedStep("Transcription...") == L10n.transcriptionStepTranscribing)
+        #expect(TranscriptionProgress.localizedStep("Transcription terminée.") == L10n.transcriptionProgressCompleted)
+        #expect(TranscriptionProgress.localizedStep("Nombre de locuteurs: 2") == "Nombre de locuteurs: 2")
     }
 }

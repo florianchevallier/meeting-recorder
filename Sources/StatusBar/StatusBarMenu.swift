@@ -5,8 +5,9 @@ import SwiftUI
 /// `PermissionMonitor`; transcription state flows through
 /// `coordinator.transcription.state` (@Observable struct).
 ///
-/// Structure notes: nothing ticks while idle — only the duration/ring subtree
-/// is wrapped in a `TimelineView`, and only while recording.
+/// Layout: a "now" row (record button, current meeting, duration or state), an error banner,
+/// the transcription job, today's agenda, a footer. Nothing ticks while idle except the
+/// once-a-minute agenda; only the duration is a 1 s `TimelineView`, and only while recording.
 struct StatusBarMenu: View {
     let coordinator: RecordingCoordinator
     let permissionMonitor: PermissionMonitor
@@ -15,12 +16,14 @@ struct StatusBarMenu: View {
     let onOpenSettings: () -> Void
     let onEditSpeakers: (URL) -> Void
     let onOpenLiveTranscript: () -> Void
-    let onOpenLibrary: () -> Void
+    /// Opens the Library, on that recording when given (`true`: playing it).
+    let onOpenLibrary: (URL?, Bool) -> Void
+
+    @State private var isHoveringLibrary = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerSection
-            mainControlSection
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            nowRow
             errorSection
             TranscriptionMenuSection(transcription: coordinator.transcription)
             CalendarMenuSection(
@@ -28,223 +31,184 @@ struct StatusBarMenu: View {
                 permissionMonitor: permissionMonitor,
                 settings: settings,
                 transcription: coordinator.transcription,
-                onEditSpeakers: onEditSpeakers
+                // Already the now row's meeting: not listed twice.
+                hiddenEvent: { date in
+                    blocker == nil ? nowEvent(at: date).map { ($0.id, coordinator.isRecording) } : nil
+                },
+                onEditSpeakers: onEditSpeakers,
+                onOpenInLibrary: { onOpenLibrary($0, $1) }
             )
-            quickActionsSection
+            footer
         }
+        .padding(.top, Theme.Spacing.s)
         .frame(width: Constants.UI.menuWidth)
     }
 
-    // MARK: - Header Section
+    // MARK: - Now Row
 
-    private var headerSection: some View {
-        HStack {
-            Image(systemName: "waveform.circle.fill")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(MenuStyle.brandGradient)
+    private var blocker: PermissionKind? { permissionMonitor.blocker }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.appName)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Text(L10n.appSubtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+    private var nowRow: some View {
+        HStack(spacing: Theme.Spacing.m) {
+            recordControl
+            if let blocker {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text(RecordingBlocker.message(for: blocker))
+                        .font(.body.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    // System audio has no query API: only Verify can turn "denied" back into "granted"
+                    // (it opens System Settings when it still hears silence).
+                    Button(
+                        blocker == .systemAudio ? L10n.permissionSystemAudioVerify : L10n.menuAllowMicrophone
+                    ) {
+                        if blocker == .systemAudio {
+                            Task { await permissionMonitor.requestSystemAudio() }
+                        } else {
+                            permissionMonitor.openSystemSettings(for: blocker)
+                        }
+                    }
+                    .disabled(permissionMonitor.isProbingSystemAudio)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+                Spacer(minLength: 0)
+            } else {
+                TimelineView(.everyMinute) { context in
+                    let event = nowEvent(at: context.date)
+                    NowSummary(
+                        event: event,
+                        now: context.date,
+                        isRecording: coordinator.isRecording,
+                        isTeamsDetected: coordinator.isTeamsMeetingDetected,
+                        status: { statusLine(for: event) }
+                    )
+                }
             }
+        }
+        .frame(minHeight: Constants.UI.menuNowRowHeight)
+        .padding(.horizontal, Theme.Spacing.m)
+        .animation(.easeOut(duration: 0.2), value: coordinator.state)
+    }
+
+    @ViewBuilder
+    private var recordControl: some View {
+        if coordinator.isStopping {
+            ProgressView()
+                .controlSize(.small)
+                .frame(width: Constants.UI.menuRecordButtonSize, height: Constants.UI.menuRecordButtonSize)
+                .transition(.opacity)
+        } else {
+            RecordButton(isRecording: coordinator.isRecording, action: toggleRecording)
+                .disabled(blocker != nil && !coordinator.isRecording)
+                .transition(.opacity)
+        }
+    }
+
+    /// The meeting being recorded, else the one in progress or starting soon.
+    private func nowEvent(at date: Date) -> CalendarEvent? {
+        if let startedAt = coordinator.recordingStartedAt {
+            return CalendarMatcher.event(forRecordingStartedAt: startedAt, in: calendar.events)
+        }
+        return calendar.agenda(at: date).nowEvent(at: date)
+    }
+
+    @ViewBuilder
+    private func statusLine(for event: CalendarEvent?) -> some View {
+        Group {
+            if let startedAt = coordinator.recordingStartedAt {
+                let recovering = coordinator.state.isRecovering
+                TimelineView(.periodic(from: startedAt, by: 1.0)) { context in
+                    let elapsed = ElapsedTime.format(context.date.timeIntervalSince(startedAt))
+                    StatusPill(
+                        color: .meetyRecording,
+                        label: recovering ? L10n.menuReconnectingElapsed(elapsed) : L10n.menuRecordingElapsed(elapsed),
+                        pulsing: true
+                    )
+                }
+            } else if coordinator.isStopping {
+                Text(L10n.statusFinishing)
+            } else if coordinator.isStarting {
+                Text(
+                    permissionMonitor.systemAudio == .unknownUntilFirstUse
+                        ? L10n.statusWaitingSystemAudio : L10n.statusStarting)
+            } else if let event {
+                Text(coordinator.isTeamsMeetingDetected ? L10n.statusTeamsDetected : NowRowText.detail(of: event))
+            } else {
+                Text(L10n.menuClickToRecord)
+            }
+        }
+        .font(.callout.monospacedDigit())
+        .foregroundStyle(.secondary)
+        .lineLimit(2)
+    }
+
+    // MARK: - Footer
+
+    private var footer: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Button {
+                onOpenLibrary(nil, false)
+            } label: {
+                Label(L10n.actionLibrary, systemImage: "books.vertical")
+                    .padding(.horizontal, Theme.Spacing.s)
+                    .frame(height: 24)
+                    .background(
+                        isHoveringLibrary ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
+                        in: .rect(cornerRadius: Theme.Radius.row)
+                    )
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, -Theme.Spacing.s)
+            .onHover { isHoveringLibrary = $0 }
+            .keyboardShortcut("l")
 
             Spacer()
 
-            statusIndicator
+            IconButton(icon: "folder", help: L10n.actionFolder, action: openRecordingsFolder)
+                .keyboardShortcut("o")
+            IconButton(icon: "text.bubble", help: L10n.actionLiveTranscript, action: onOpenLiveTranscript)
+                .keyboardShortcut("t")
+            IconButton(icon: "gearshape", help: L10n.actionSettings, action: onOpenSettings)
+                .keyboardShortcut(",")
+            IconButton(icon: "power", help: L10n.actionQuit, action: quit)
+                .keyboardShortcut("q")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
+        .font(.callout)
+        .frame(height: Constants.UI.menuFooterHeight)
+        .padding(.horizontal, Theme.Spacing.m)
     }
 
-    // MARK: - Status Indicator
-
-    private var activity: MenuActivity {
-        MenuActivity(
-            isStopping: coordinator.isStopping,
-            isRecording: coordinator.isRecording,
-            isTeamsMeetingDetected: coordinator.isTeamsMeetingDetected
-        )
-    }
-
-    private var statusIndicator: some View {
-        let activity = self.activity
-        return HStack(spacing: 6) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(activity.gradient)
-                .symbolEffect(.pulse, options: .repeating, isActive: activity != .idle)
-
-            Text(activity.shortLabel)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(activity.tint)
+    /// Quitting stops and saves the recording: asked first only while one runs, so a stray click can't end it.
+    private func quit() {
+        if coordinator.isRecording {
+            let alert = NSAlert()
+            alert.messageText = L10n.menuQuitConfirmTitle
+            alert.informativeText = L10n.menuQuitConfirmMessage
+            alert.addButton(withTitle: L10n.actionQuit)
+            alert.addButton(withTitle: L10n.actionCancel)
+            NSApp.activate()
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(activity.tint.opacity(activity == .idle ? 0.08 : 0.14), in: .capsule)
-        .animation(.smooth, value: activity)
-    }
-
-    // MARK: - Main Control Section
-
-    private var mainControlSection: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                if let startedAt = coordinator.recordingStartedAt {
-                    ProgressRing(startedAt: startedAt)
-                }
-
-                if coordinator.isStopping {
-                    ProgressView()
-                        .controlSize(.large)
-                        .scaleEffect(1.2)
-                } else {
-                    RecordButton(isRecording: coordinator.isRecording, action: toggleRecording)
-                }
-            }
-
-            recordingInfoSection
-        }
-        .padding(.vertical, 20)
-    }
-
-    // MARK: - Recording Info Section
-
-    @ViewBuilder
-    private var recordingInfoSection: some View {
-        VStack(spacing: 8) {
-            if let startedAt = coordinator.recordingStartedAt {
-                VStack(spacing: 4) {
-                    DurationLabel(startedAt: startedAt)
-
-                    Text(coordinator.state.isRecovering ? L10n.statusReconnecting : L10n.statusRecording)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-                .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .opacity))
-            } else if coordinator.isStopping {
-                VStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(L10n.statusFinishing)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-            } else if coordinator.isStarting {
-                VStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(
-                        permissionMonitor.systemAudio == .unknownUntilFirstUse
-                            ? L10n.statusWaitingSystemAudio : L10n.statusStarting
-                    )
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                }
-                .padding(.horizontal, 20)
-            } else {
-                VStack(spacing: 4) {
-                    Text(coordinator.isTeamsMeetingDetected ? L10n.statusTeamsDetected : L10n.statusReady)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(coordinator.isTeamsMeetingDetected ? Color.blue : Color.primary)
-
-                    if coordinator.isTeamsMeetingDetected {
-                        Label(L10n.statusTeamsActive, systemImage: "video.circle.fill")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.blue)
-                    } else {
-                        HStack(spacing: 12) {
-                            Label(L10n.audioMicrophone, systemImage: "mic.fill")
-                            Label(L10n.audioSystem, systemImage: "speaker.wave.2.fill")
-                        }
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                .transition(.asymmetric(insertion: .scale.combined(with: .opacity), removal: .opacity))
-            }
-        }
-        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: coordinator.isRecording)
-    }
-
-    // MARK: - Quick Actions Section
-
-    private var quickActionsSection: some View {
-        VStack(spacing: 0) {
-            Divider().padding(.horizontal, 20)
-
-            HStack(spacing: 0) {
-                QuickActionButton(icon: "books.vertical.fill", title: L10n.actionLibrary, action: onOpenLibrary)
-
-                Divider()
-                    .frame(height: Constants.UI.quickActionHeight)
-
-                QuickActionButton(icon: "folder.fill", title: L10n.actionFolder, action: openRecordingsFolder)
-
-                Divider()
-                    .frame(height: Constants.UI.quickActionHeight)
-
-                QuickActionButton(
-                    icon: "captions.bubble.fill", title: L10n.actionLiveTranscript, action: onOpenLiveTranscript)
-
-                Divider()
-                    .frame(height: Constants.UI.quickActionHeight)
-
-                QuickActionButton(icon: "gearshape.fill", title: L10n.actionSettings, action: onOpenSettings)
-            }
-            .frame(height: Constants.UI.quickActionHeight)
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
-        }
+        NSApp.terminate(nil)
     }
 
     // MARK: - Error Message
 
     @ViewBuilder
     private var errorSection: some View {
-        if let error = coordinator.error {
-            VStack(spacing: 0) {
-                Divider().padding(.horizontal, 20)
-
-                VStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.orange)
-
-                        Text(error.message)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(3)
-
-                        Spacer()
-                    }
-
-                    if let remedy = error.remedy {
-                        Button {
-                            perform(remedy)
-                        } label: {
-                            Label(remedy.title, systemImage: remedy.symbolName)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.blue)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
+        // A permission error is already the now row's message.
+        if let error = coordinator.error, blocker == nil || !error.isPermission {
+            MenuBanner(
+                icon: "exclamationmark.triangle.fill",
+                tint: .meetyWarning,
+                title: error.message,
+                action: error.remedy.map { remedy in
+                    BannerAction(title: remedy.title, systemImage: remedy.symbolName) { perform(remedy) }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(Color.orange.opacity(0.1))
-            }
+            )
+            .padding(.horizontal, Theme.Spacing.m)
+            .transition(.opacity)
         }
     }
 
@@ -277,106 +241,84 @@ struct StatusBarMenu: View {
     }
 }
 
-// MARK: - Activity
+// MARK: - Now Summary
 
-/// Collapses the coordinator's flags into one value for the indicator.
-private enum MenuActivity: Equatable {
-    case idle, teams, recording, finishing
-
-    init(isStopping: Bool, isRecording: Bool, isTeamsMeetingDetected: Bool) {
-        if isStopping {
-            self = .finishing
-        } else if isRecording {
-            self = .recording
-        } else if isTeamsMeetingDetected {
-            self = .teams
-        } else {
-            self = .idle
-        }
-    }
-
-    var gradient: LinearGradient {
-        switch self {
-        case .finishing: return MenuStyle.finishingGradient
-        case .recording: return MenuStyle.recordingGradient
-        case .teams: return MenuStyle.teamsGradient
-        case .idle: return MenuStyle.idleGradient
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .finishing: return .orange
-        case .recording: return .red
-        case .teams: return .blue
-        case .idle: return .secondary
-        }
-    }
-
-    var shortLabel: String {
-        switch self {
-        case .finishing: return L10n.statusFinishingShort
-        case .recording: return L10n.statusRecordingShort
-        case .teams: return L10n.statusTeamsShort
-        case .idle: return L10n.statusIdle
-        }
-    }
-}
-
-// MARK: - Style
-
-private enum MenuStyle {
-    static let brandGradient = LinearGradient(
-        colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let finishingGradient = LinearGradient(colors: [.orange, .yellow], startPoint: .top, endPoint: .bottom)
-    static let recordingGradient = LinearGradient(colors: [.red, .orange], startPoint: .top, endPoint: .bottom)
-    static let teamsGradient = LinearGradient(colors: [.blue, .cyan], startPoint: .top, endPoint: .bottom)
-    static let idleGradient = LinearGradient(
-        colors: [.gray.opacity(0.3), .gray.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-    static let ringGradient = LinearGradient(
-        colors: [.red, .orange, .yellow], startPoint: .topLeading, endPoint: .bottomTrailing)
-}
-
-// MARK: - Ticking subviews (only exist while recording)
-
-private struct ProgressRing: View {
-    let startedAt: Date
+/// Title (meeting or "New recording", "Daily in 4 min") over the status line, and Join.
+private struct NowSummary<Status: View>: View {
+    let event: CalendarEvent?
+    let now: Date
+    let isRecording: Bool
+    let isTeamsDetected: Bool
+    @ViewBuilder let status: () -> Status
 
     var body: some View {
-        TimelineView(.periodic(from: startedAt, by: 1.0)) { context in
-            let elapsed = context.date.timeIntervalSince(startedAt)
-            Circle()
-                .trim(from: 0, to: min(elapsed / Constants.UI.maxRecordingDurationForProgress, 1.0))
-                .stroke(
-                    MenuStyle.ringGradient,
-                    style: StrokeStyle(lineWidth: Constants.UI.progressRingLineWidth, lineCap: .round)
-                )
-                .frame(width: Constants.UI.controlCircleSize, height: Constants.UI.controlCircleSize)
-                .rotationEffect(.degrees(-90))
+        HStack(spacing: Theme.Spacing.m) {
+            summary
+        }
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(NowRowText.title(event: event, now: now, isRecording: isRecording, isTeamsDetected: isTeamsDetected))
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            status()
+        }
+        Spacer(minLength: 0)
+        if !isRecording, let url = event?.meetingURL {
+            Button(L10n.menuJoin) { NSWorkspace.shared.open(url) }
+                .controlSize(.small)
+                .help(L10n.calendarJoin)
         }
     }
 }
 
-private struct DurationLabel: View {
-    let startedAt: Date
+// MARK: - Now Row Text
 
-    var body: some View {
-        TimelineView(.periodic(from: startedAt, by: 1.0)) { context in
-            Text(Self.format(context.date.timeIntervalSince(startedAt)))
-                .font(.system(size: 26, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.primary)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: Int(context.date.timeIntervalSince(startedAt)))
+enum NowRowText {
+    /// The meeting ("Daily in 4 min" ahead of it), else what's going on without one. Pure.
+    static func title(event: CalendarEvent?, now: Date, isRecording: Bool, isTeamsDetected: Bool) -> String {
+        guard let event else {
+            if isRecording { return L10n.menuNewRecording }
+            return isTeamsDetected ? L10n.statusTeamsDetected : L10n.menuNoMeeting
         }
+        let name = event.title.isEmpty ? L10n.calendarUntitledEvent : event.title
+        guard !isRecording, event.start > now else { return name }
+        return L10n.menuStartsIn(name, CalendarAgenda.minutesUntilStart(of: event, at: now))
     }
 
-    static func format(_ duration: TimeInterval) -> String {
-        let total = max(0, Int(duration))
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        let seconds = total % 60
-        return hours > 0
-            ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
-            : String(format: "%02d:%02d", minutes, seconds)
+    /// "23:53 – 00:23 · 3 participants" under the meeting's title. Pure.
+    static func detail(of event: CalendarEvent) -> String {
+        let range =
+            "\(event.start.formatted(date: .omitted, time: .shortened)) – "
+            + event.end.formatted(date: .omitted, time: .shortened)
+        guard let count = event.expectedSpeakerCount else { return range }
+        return "\(range) · \(L10n.calendarParticipants(count))"
+    }
+}
+
+// MARK: - Blocker
+
+/// The permission that keeps a recording from starting: the same gate as
+/// `RecordingCoordinator.performStart` (a microphone not asked yet is asked at start). Pure.
+enum RecordingBlocker {
+    static func permission(microphone: PermissionStatus, systemAudio: PermissionStatus) -> PermissionKind? {
+        if microphone == .denied { return .microphone }
+        if systemAudio == .denied { return .systemAudio }
+        return nil
+    }
+
+    static func message(for kind: PermissionKind) -> String {
+        kind == .microphone ? L10n.menuBlockedMicrophone : L10n.menuBlockedSystemAudio
+    }
+}
+
+extension RecordingError {
+    /// Fixed in System Settings (the now row already says so when the permission is denied).
+    var isPermission: Bool {
+        if case .openPrivacySettings = remedy { return true }
+        return false
     }
 }

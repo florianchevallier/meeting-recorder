@@ -5,29 +5,11 @@ import Testing
 struct OnboardingDecisionTests {
     @Test("Already completed never presents")
     func alreadyComplete() {
-        #expect(
-            OnboardingCoordinator.decide(hasCompleted: true, microphone: .denied, accessibility: .denied)
-                == .alreadyComplete)
+        #expect(OnboardingCoordinator.decide(hasCompleted: true) == .alreadyComplete)
     }
 
-    @Test("Microphone and accessibility granted completes immediately")
-    func complete() {
-        #expect(
-            OnboardingCoordinator.decide(hasCompleted: false, microphone: .granted, accessibility: .granted)
-                == .complete)
-    }
-
-    @Test(
-        "Any missing core permission presents",
-        arguments: [
-            (PermissionStatus.notDetermined, PermissionStatus.granted),
-            (.granted, .notDetermined),
-            (.denied, .granted),
-            (.granted, .denied),
-        ])
-    func present(microphone: PermissionStatus, accessibility: PermissionStatus) {
-        #expect(
-            OnboardingCoordinator.decide(hasCompleted: false, microphone: microphone, accessibility: accessibility)
-                == .present)
+    @Test("Not completed presents, whatever is already granted (reinstall)")
+    func present() {
+        #expect(OnboardingCoordinator.decide(hasCompleted: false) == .present)
     }
 }

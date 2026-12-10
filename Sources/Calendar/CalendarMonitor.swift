@@ -15,6 +15,8 @@ final class CalendarMonitor {
     private(set) var calendars: [CalendarInfo] = []
     /// `meeting_*.m4a` files in the recordings folder (finalized ones only).
     private(set) var recordings: [URL] = []
+    /// Recordings of today's meetings, dated and with their sidecars checked (for the agenda).
+    private(set) var agendaRecordings: [AgendaRecording] = []
 
     @ObservationIgnored private let source: any CalendarEventSource
     @ObservationIgnored private let settings: SettingsStore
@@ -87,9 +89,9 @@ final class CalendarMonitor {
     func refresh() {
         let fetched: [CalendarEvent]
         let available: [CalendarInfo]
+        let date = now()
+        let startOfDay = Calendar.current.startOfDay(for: date)
         if isAvailable {
-            let date = now()
-            let startOfDay = Calendar.current.startOfDay(for: date)
             fetched = source.events(
                 from: startOfDay, to: date.addingTimeInterval(Constants.Calendar.lookahead),
                 calendarIDs: settings.calendarSelectedIDs)
@@ -102,6 +104,9 @@ final class CalendarMonitor {
         if fetched != events { events = fetched }
         if available != calendars { calendars = available }
         if files != recordings { recordings = files }
+        let earliest = fetched.map(\.start).reduce(startOfDay, min) - Constants.Calendar.earlyStartTolerance
+        let dated = Self.agendaRecordings(files, since: earliest)
+        if dated != agendaRecordings { agendaRecordings = dated }
         Log.calendar.debug("Calendar refreshed: \(fetched.count) events, \(files.count) recordings")
     }
 
@@ -127,10 +132,10 @@ final class CalendarMonitor {
 
     // MARK: Queries
 
-    /// The event a recording starting at `date` belongs to (refreshes first).
+    /// The event a recording starting at `date` belongs to, among the events already loaded
+    /// (kept fresh by the calendar's change notifications), so a start doesn't wait on EventKit.
     func currentEvent(at date: Date) -> CalendarEvent? {
-        refresh()
-        return CalendarMatcher.event(forRecordingStartedAt: date, in: events)
+        CalendarMatcher.event(forRecordingStartedAt: date, in: events)
     }
 
     /// Events of the day `date` falls in, closest start first: candidates to re-link a recording.
@@ -142,8 +147,24 @@ final class CalendarMonitor {
             .sorted { abs($0.start.timeIntervalSince(date)) < abs($1.start.timeIntervalSince(date)) }
     }
 
-    func agenda(at date: Date) -> CalendarAgenda {
-        CalendarAgenda(events: events, recordings: recordings, now: date)
+    /// `hiding`: see `CalendarAgenda.init(events:recordings:now:calendar:limit:hiding:)`.
+    func agenda(at date: Date, hiding hidden: (id: String, isRecording: Bool)? = nil) -> CalendarAgenda {
+        CalendarAgenda(events: events, recordings: agendaRecordings, now: date, hiding: hidden)
+    }
+
+    /// `files` started at or after `since`, with their sidecars looked up once.
+    private static func agendaRecordings(_ files: [URL], since: Date) -> [AgendaRecording] {
+        files.compactMap { url in
+            guard let start = CalendarMatcher.recordingDate(fromFilename: url.lastPathComponent), start >= since
+            else { return nil }
+            let sidecars = RecordingFiles(audio: url)
+            let exists = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
+            return AgendaRecording(
+                url: url, start: start,
+                hasTranscript: exists(sidecars.transcriptText),
+                hasLiveTranscript: exists(sidecars.liveTranscript),
+                hasTranscriptJSON: exists(sidecars.transcriptJSON))
+        }
     }
 
     // MARK: Recordings on disk

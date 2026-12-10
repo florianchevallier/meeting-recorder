@@ -1,42 +1,30 @@
 import SwiftUI
 
-/// Ready-made and custom vocabulary packs as toggle buttons, with the pack editor sheet.
+/// Ready-made and custom vocabulary packs as checkboxes (with a preview of their terms), plus the pack editor sheet.
 struct VocabularyPacksField: View {
     @Bindable var settings: SettingsStore
     @State private var editingPack: CustomVocabularyPack?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
-            ForEach(VocabularyPack.allCases) { pack in
-                Toggle(isOn: packBinding(pack.rawValue)) {
-                    Label(pack.title, systemImage: pack.icon)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .toggleStyle(.button)
-                .help(pack.terms.joined(separator: ", "))
-            }
+        ForEach(VocabularyPack.allCases) { pack in
+            packToggle(id: pack.rawValue, title: pack.title, terms: pack.terms)
+        }
 
-            ForEach(settings.customVocabularyPacks) { pack in
-                Toggle(isOn: packBinding(pack.id)) {
-                    Label(pack.name, systemImage: "star.fill")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .toggleStyle(.button)
-                .help(pack.terms.joined(separator: ", "))
-                .contextMenu {
-                    Button(L10n.settingsTranscriptionPacksEdit) { editingPack = pack }
-                    Button(L10n.settingsTranscriptionPacksDelete, role: .destructive) {
-                        settings.deleteCustomPack(id: pack.id)
-                    }
-                }
-            }
-
-            Button {
-                editingPack = CustomVocabularyPack()
+        ForEach(settings.customVocabularyPacks) { pack in
+            LabeledContent {
+                Button(L10n.settingsTranscriptionPacksEdit) { editingPack = pack }
             } label: {
-                Label(L10n.settingsTranscriptionPacksNew, systemImage: "plus")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                packToggle(id: pack.id, title: pack.name, terms: pack.terms)
             }
+            .contextMenu {
+                Button(L10n.settingsTranscriptionPacksDelete, role: .destructive) {
+                    settings.deleteCustomPack(id: pack.id)
+                }
+            }
+        }
+
+        Button(L10n.settingsTranscriptionPacksNew) {
+            editingPack = CustomVocabularyPack()
         }
         .sheet(item: $editingPack) { pack in
             VocabularyPackEditor(
@@ -46,6 +34,21 @@ struct VocabularyPacksField: View {
                 onDelete: { settings.deleteCustomPack(id: pack.id) }
             )
         }
+    }
+
+    private func packToggle(id: String, title: String, terms: [String]) -> some View {
+        Toggle(isOn: packBinding(id)) {
+            HStack(spacing: Theme.Spacing.s) {
+                Text(title).layoutPriority(1)
+                Text(terms.joined(separator: ", "))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .accessibilityLabel(title)
+        .accessibilityHint(terms.joined(separator: ", "))
     }
 
     private func packBinding(_ id: String) -> Binding<Bool> {

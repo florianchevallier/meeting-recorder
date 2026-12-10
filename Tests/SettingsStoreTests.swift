@@ -30,6 +30,32 @@ struct SettingsStoreTests {
         #expect(store.vocabularyPacks.isEmpty)
     }
 
+    @Test("Live panel options persist")
+    func livePanelOptionsPersist() {
+        let (store, defaults) = makeStore()
+        #expect(!store.livePanelClosedByUser)
+        #expect(store.liveTranscriptFontSize == 13)
+        store.livePanelClosedByUser = true
+        store.liveTranscriptFontSize = 16
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.livePanelClosedByUser)
+        #expect(reloaded.liveTranscriptFontSize == 16)
+    }
+
+    @Test("The mention alert is off by default and persists with its nicknames")
+    func mentionAlertPersists() {
+        let (store, defaults) = makeStore()
+        #expect(!store.liveMentionAlertEnabled)
+        #expect(store.liveMentionNicknames.isEmpty)
+        store.liveMentionAlertEnabled = true
+        store.liveMentionNicknames = "Gaspi"
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.liveMentionAlertEnabled)
+        #expect(reloaded.liveMentionNicknames == "Gaspi")
+        reloaded.resetToDefaults()
+        #expect(!reloaded.liveMentionAlertEnabled)
+    }
+
     @Test("Vocabulary packs and the meeting-only option persist")
     func transcriptionOptionsPersist() {
         let (store, defaults) = makeStore()
@@ -141,6 +167,14 @@ struct SettingsStoreTests {
         ])
     func urlValidation(url: String, expected: Bool) {
         #expect(SettingsStore.isValidAPIURL(url) == expected)
+    }
+
+    @Test("A compute type other than the default (no longer shown) goes back to the default")
+    func computeTypeMigration() {
+        let defaults = ScratchDefaults.make()
+        defaults.set("int8", forKey: "computeType")
+        #expect(SettingsStore(defaults: defaults).computeType == "float16")
+        #expect(defaults.string(forKey: "computeType") == "float16")
     }
 
     @Test("The dead ngrok server URL migrates to the new server, any other URL is kept")

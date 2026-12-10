@@ -83,7 +83,7 @@ struct RecordingsMigrationTests {
     @Test("Group key strips the sidecar suffix, not dots in the title")
     func groupKey() {
         let key = "meeting_2026-09-22_10-00-00_J. Doe"
-        for suffix in [".m4a", ".partial.m4a", ".transcript.json", ".speakers.json", ".txt", ".live.md"] {
+        for suffix in [".m4a", ".partial.m4a", ".transcript.json", ".speakers.json", ".txt", ".live.md", ".notes.md"] {
             #expect(RecordingsMigration.groupKey(URL(fileURLWithPath: "/d/" + key + suffix)) == key)
         }
     }

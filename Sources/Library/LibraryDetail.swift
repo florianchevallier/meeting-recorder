@@ -1,10 +1,17 @@
+import os
 import AppKit
 import SwiftUI
 
-/// One recording: header (rename, re-link, actions) and its Transcript / Live / Participants tabs.
+/// One recording: title (double-click to rename), Notes / Transcript / During the meeting / Participants
+/// tabs (only those with content, Notes always), actions in the toolbar and a player pinned at the bottom.
 struct LibraryDetail: View {
-    enum Tab: Hashable {
-        case transcript, live, participants
+    enum Tab: Hashable, CaseIterable {
+        case notes, transcript, live, participants
+    }
+
+    /// An action asked from outside the detail (the list's context menu).
+    enum Request: Equatable {
+        case play, rename, link, speakers, pin, client
     }
 
     let entry: LibraryEntry
@@ -12,15 +19,29 @@ struct LibraryDetail: View {
     let calendar: CalendarMonitor
     let transcription: TranscriptionCoordinator
     let canTranscribe: Bool
-    let onEditSpeakers: (URL) -> Void
+    /// Every client of the Library, offered when filing this recording.
+    let clients: [String]
+    /// The user's email domain across the Library (`RecordingLibrary.userDomain`).
+    let userDomain: String?
+    let player: LibraryPlayer
+    @Binding var request: Request?
+    @Binding var notesDraft: LibraryNotesDraft?
+    let notesActions: LibraryNotesActions
     /// After a change on disk, with the (possibly renamed) audio URL.
     let onEdited: (URL) -> Void
+    /// After a pin or client change, already written to `.library.json`.
+    let onStateChanged: (LibraryState) -> Void
 
     @State private var tab: Tab
+    @State private var transcriptTurns: [LibraryTurn] = []
+    @State private var liveTurns: [LibraryTurn] = []
     @State private var isRenaming = false
     @State private var draftTitle = ""
-    @State private var dayEvents: [CalendarEvent] = []
+    @State private var showsLink = false
+    @State private var speakers: SpeakerNamesModel?
     @State private var copied = false
+    @State private var matchIndex = 0
+    @FocusState private var titleFocused: Bool
 
     init(
         entry: LibraryEntry,
@@ -28,7 +49,13 @@ struct LibraryDetail: View {
         calendar: CalendarMonitor,
         transcription: TranscriptionCoordinator,
         canTranscribe: Bool,
-        onEditSpeakers: @escaping (URL) -> Void,
+        clients: [String],
+        userDomain: String?,
+        player: LibraryPlayer,
+        request: Binding<Request?>,
+        notesDraft: Binding<LibraryNotesDraft?>,
+        notesActions: LibraryNotesActions,
+        onStateChanged: @escaping (LibraryState) -> Void,
         onEdited: @escaping (URL) -> Void
     ) {
         self.entry = entry
@@ -36,185 +63,308 @@ struct LibraryDetail: View {
         self.calendar = calendar
         self.transcription = transcription
         self.canTranscribe = canTranscribe
-        self.onEditSpeakers = onEditSpeakers
+        self.clients = clients
+        self.userDomain = userDomain
+        self.player = player
+        _request = request
+        _notesDraft = notesDraft
+        self.notesActions = notesActions
         self.onEdited = onEdited
-        _tab = State(initialValue: entry.transcript != nil ? .transcript : entry.live != nil ? .live : .participants)
+        self.onStateChanged = onStateChanged
+        _tab = State(initialValue: .initial(for: entry))
     }
 
     /// Files move or change under a transcription in flight: no edits meanwhile.
     private var isBusy: Bool { transcription.isPending(entry.audio) }
+    private var hasSpeakers: Bool {
+        FileManager.default.fileExists(atPath: RecordingFiles(audio: entry.audio).transcriptJSON.path)
+    }
+    private var words: [String] {
+        query.split(whereSeparator: \.isWhitespace).map { RecordingLibrary.fold(String($0)) }
+    }
+    private var turns: [LibraryTurn] { tab == .live ? liveTurns : tab == .transcript ? transcriptTurns : [] }
+    private var matches: [Int] { words.isEmpty ? [] : LibraryTranscript.matches(turns, words: words) }
+    private var currentMatch: Int? { matches.isEmpty ? nil : matches[min(matchIndex, matches.count - 1)] }
+    private var selfName: String? { LibraryTranscript.selfName(in: entry.event) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            Picker("", selection: $tab) {
-                if entry.transcript != nil { Text(L10n.libraryTabTranscript).tag(Tab.transcript) }
-                if entry.live != nil { Text(L10n.libraryTabLive).tag(Tab.live) }
-                Text(L10n.libraryTabParticipants).tag(Tab.participants)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                header
+                HStack {
+                    tabPicker
+                    Spacer()
+                    if !matches.isEmpty { matchNavigator }
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-
-            ScrollView {
-                content
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
+            // Same column as the turns, the title on their text.
+            .padding(.leading, TurnRow.textInset)
+            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.vertical, Theme.Spacing.l)
+            Divider()
+            content
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { LibraryPlayerBar(player: player) }
+        .toolbar { toolbar }
+        .task(id: entry) {
+            let entry = entry
+            let loaded = await Task.detached { LibraryTranscript.load(entry) }.value
+            guard !Task.isCancelled else { return }
+            (transcriptTurns, liveTurns) = loaded
+        }
+        .onAppear { if notesDraft != nil { tab = .notes } }
+        .onChange(of: query) { matchIndex = 0 }
+        .onChange(of: tab) { matchIndex = 0 }
+        .onChange(of: request, initial: true) {
+            switch request {
+            case .play:
+                player.load(entry.audio)
+                player.play()
+            case .rename: startRename()
+            case .link: showsLink = true
+            case .speakers: editSpeakers()
+            case .pin:
+                var state = entry.state
+                state.pinned.toggle()
+                save(state)
+            case .client:
+                LibraryClientPrompt.ask(for: entry, clients: clients, userDomain: userDomain, then: save)
+            case nil: return
             }
+            request = nil
         }
-        .padding(20)
-        .task(id: entry.audio) {
-            dayEvents = entry.date.map { calendar.events(onDayOf: $0) } ?? []
-        }
-        .alert(L10n.libraryRenameTitle, isPresented: $isRenaming) {
-            TextField(L10n.libraryRenamePlaceholder, text: $draftTitle)
-            Button(L10n.libraryRename) { edit { try RecordingEditor.rename(entry.audio, to: draftTitle) } }
-                .keyboardShortcut(.defaultAction)
-            Button(L10n.libraryCancel, role: .cancel) {}
-        } message: {
-            Text(L10n.libraryRenameMessage)
+        .sheet(item: $speakers) { model in
+            SpeakerNamesView(
+                model: model,
+                onSave: {
+                    guard model.save() else { return }
+                    speakers = nil
+                    onEdited(entry.audio)
+                },
+                onCancel: { speakers = nil },
+                onPlay: {
+                    player.load(entry.audio)
+                    player.play(from: $0, for: 5)
+                }
+            )
         }
     }
 
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(entry.title ?? L10n.calendarUntitledEvent)
-                        .font(.title2.weight(.semibold))
-                        .textSelection(.enabled)
-                    Button(L10n.libraryRename, systemImage: "pencil") {
-                        draftTitle = entry.title ?? ""
-                        isRenaming = true
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .disabled(isBusy)
-                }
-                HStack(spacing: 10) {
-                    if let date = entry.date {
-                        Text(date.formatted(date: .complete, time: .shortened))
-                    }
-                    if !entry.participants.isEmpty {
-                        Button(L10n.calendarParticipants(entry.participants.count), systemImage: "person.2") {
-                            tab = .participants
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                }
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            if isRenaming {
+                TextField(L10n.libraryRenamePlaceholder, text: $draftTitle)
+                    .textFieldStyle(.plain)
+                    .font(.title2.weight(.semibold))
+                    .focused($titleFocused)
+                    .onAppear { titleFocused = true }
+                    .onSubmit(commitRename)
+                    .onExitCommand { isRenaming = false }
+                    // Clicking away keeps the edit; only Escape (onExitCommand) drops it.
+                    .onChange(of: titleFocused) { if !titleFocused && isRenaming { commitRename() } }
+            } else {
+                Text(LibraryFormat.title(entry))
+                    .font(.title2.weight(.semibold))
+                    .onTapGesture(count: 2) { startRename() }
+                    .help(L10n.libraryRenameHint)
+                    .accessibilityAction(named: L10n.libraryRename) { startRename() }
             }
-            Spacer()
-            actions
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+                Text(metadata)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                if entry.transcript == nil && !isBusy {
+                    Text(verbatim: "· " + L10n.libraryNotTranscribed)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .sheet(isPresented: $showsLink) {
+                LibraryLinkList(
+                    entry: entry, calendar: calendar,
+                    onPick: { event in
+                        showsLink = false
+                        edit { try RecordingEditor.link(entry.audio, to: event) }
+                    },
+                    onCancel: { showsLink = false })
+            }
         }
     }
 
-    private var actions: some View {
-        let files = RecordingFiles(audio: entry.audio)
-        return HStack(spacing: 8) {
+    private var metadata: String {
+        [
+            entry.date.map(LibraryFormat.longDate),
+            LibraryFormat.duration(entry.duration),
+            entry.participants.isEmpty ? nil : L10n.libraryParticipantCount(entry.participants.count),
+        ]
+        .compactMap(\.self).joined(separator: " · ")
+    }
+
+    private var tabPicker: some View {
+        Picker(
+            "",
+            selection: Binding(get: { tab }, set: { if isAvailable($0) { tab = $0 } })
+        ) {
+            // Tabs without content are left out rather than greyed.
+            ForEach(Tab.allCases.filter(isAvailable), id: \.self) { tab in
+                Text(label(of: tab)).tag(tab)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var matchNavigator: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            let index = min(matchIndex, matches.count - 1) + 1
+            Text("\(index) / \(matches.count)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(L10n.libraryMatchCount(index, matches.count))
+            IconButton(icon: "chevron.up", help: L10n.libraryMatchPrevious) { step(-1) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+            IconButton(icon: "chevron.down", help: L10n.libraryMatchNext) { step(1) }
+                .keyboardShortcut("g", modifiers: .command)
+        }
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
             Button(L10n.libraryCopy, systemImage: copied ? "checkmark" : "doc.on.doc", action: copy)
                 .help(L10n.libraryCopy)
-            Button(L10n.calendarPlayRecording, systemImage: "play.fill") { NSWorkspace.shared.open(entry.audio) }
-            Button(L10n.calendarShowInFinder, systemImage: "folder") {
-                NSWorkspace.shared.activateFileViewerSelecting([entry.audio])
-            }
-            linkMenu
-            if FileManager.default.fileExists(atPath: files.transcriptJSON.path) {
-                Button(L10n.calendarEditSpeakers, systemImage: "person.crop.circle.badge.questionmark") {
-                    onEditSpeakers(entry.audio)
+                // ⌘C stays the system copy of the selected text.
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+            Menu {
+                LibraryActions(
+                    entry: entry, player: player, hasSpeakers: hasSpeakers, isBusy: isBusy,
+                    onRequest: { request = $0 })
+                if canTranscribe && !isBusy && entry.transcript != nil {
+                    Divider()
+                    Button(L10n.calendarRetranscribe, systemImage: "arrow.clockwise") {
+                        transcription.enqueue(entry.audio)
+                    }
                 }
+            } label: {
+                Label(L10n.libraryMore, systemImage: "ellipsis.circle")
             }
+            .menuIndicator(.hidden)
+            .help(L10n.libraryMore)
             if isBusy {
-                ProgressView().controlSize(.small).help(L10n.calendarTranscriptionPending)
-            } else if canTranscribe {
-                transcribeButton
+                TranscriptionProgressBadge(
+                    percent: transcription.current == entry.audio ? transcription.state.percent : nil)
+            } else if canTranscribe && entry.transcript == nil {
+                Button(L10n.calendarTranscribe, systemImage: "waveform") { transcription.enqueue(entry.audio) }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
             }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
     }
+}
 
-    private var transcribeButton: some View {
-        let again = entry.transcript != nil
-        return Button(
-            again ? L10n.calendarRetranscribe : L10n.calendarTranscribe,
-            systemImage: again ? "arrow.clockwise" : "waveform"
-        ) { transcription.enqueue(entry.audio) }
-    }
-
-    /// The day's calendar meetings, closest first; picking one re-links and renames the recording.
-    private var linkMenu: some View {
-        Menu {
-            if dayEvents.isEmpty {
-                Text(L10n.libraryLinkEventNone)
-            }
-            ForEach(dayEvents) { event in
-                Button {
-                    edit { try RecordingEditor.link(entry.audio, to: event) }
-                } label: {
-                    let time = event.start.formatted(date: .omitted, time: .shortened)
-                    let isCurrent = event.id == entry.event?.id
-                    Label("\(time)  \(event.title)", systemImage: isCurrent ? "checkmark" : "calendar")
-                }
-            }
-        } label: {
-            Label(L10n.libraryLinkEvent, systemImage: "calendar.badge.clock")
-        }
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(L10n.libraryLinkEvent)
-        .disabled(isBusy)
-    }
-
+extension LibraryDetail {
     // MARK: Content
 
     @ViewBuilder
     private var content: some View {
         switch tab {
-        case .transcript: Text(highlighted(entry.transcript ?? ""))
-        case .live: Text(highlighted(entry.live ?? ""))
-        case .participants: participants
-        }
-    }
-
-    private var participants: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let event = entry.event, !event.expectedParticipants.isEmpty {
-                ForEach(event.expectedParticipants, id: \.key) { participant in
-                    ParticipantRow(participant: participant, isOrganizer: participant.key == event.organizer?.key) {
-                        edit {
-                            try RecordingEditor.remove(participant, from: entry.audio)
-                            return entry.audio
-                        }
-                    }
-                    .disabled(isBusy)
+        case .notes:
+            LibraryNotesView(entry: entry, draft: $notesDraft, actions: notesActions)
+        case .transcript, .live:
+            if turns.isEmpty {
+                // Text that didn't parse as turns: shown as is rather than hidden.
+                ScrollView {
+                    Text(
+                        AttributedString(highlighting: words, in: (tab == .live ? entry.live : entry.transcript) ?? "")
+                    )
+                    .textSelection(.enabled)
+                    .frame(maxWidth: 680, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(Theme.Spacing.xl)
                 }
-                HStack(alignment: .firstTextBaseline) {
-                    Text(L10n.libraryParticipantsHint)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    if canTranscribe && !isBusy {
-                        transcribeButton.buttonStyle(.bordered)
-                    }
-                }
-                .padding(.top, 6)
             } else {
-                Text(L10n.libraryParticipantsEmpty).foregroundStyle(.secondary)
+                LibraryTurnList(
+                    turns: turns, words: words, selfName: selfName, audio: entry.audio, player: player,
+                    currentMatch: currentMatch)
             }
-            Text(L10n.libraryFile).font(.headline).padding(.top, 12)
-            Text(entry.audio.path).font(.callout.monospaced()).foregroundStyle(.secondary)
+        case .participants:
+            ScrollView {
+                LibraryParticipantsTab(
+                    entry: entry, transcriptTurns: transcriptTurns, selfName: selfName, isBusy: isBusy
+                ) { participant in
+                    edit {
+                        try RecordingEditor.remove(participant, from: entry.audio)
+                        return entry.audio
+                    }
+                }
+                .frame(maxWidth: 680, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(Theme.Spacing.xl)
+            }
         }
     }
 
     // MARK: Helpers
 
+    private func isAvailable(_ tab: Tab) -> Bool {
+        switch tab {
+        case .notes: true
+        case .transcript: entry.transcript != nil || !transcriptTurns.isEmpty
+        case .live: entry.live != nil
+        case .participants: true
+        }
+    }
+
+    private func label(of tab: Tab) -> String {
+        switch tab {
+        case .notes: L10n.libraryTabNotes
+        case .transcript: L10n.libraryTabTranscript
+        case .live: L10n.libraryTabLive
+        case .participants: L10n.libraryTabParticipants
+        }
+    }
+
+    private func step(_ delta: Int) {
+        guard !matches.isEmpty else { return }
+        matchIndex = (min(matchIndex, matches.count - 1) + delta + matches.count) % matches.count
+    }
+
+    private func startRename() {
+        guard !isBusy else { return }
+        draftTitle = entry.title ?? ""
+        isRenaming = true
+    }
+
+    private func commitRename() {
+        isRenaming = false
+        let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title != entry.title else { return }
+        edit { try RecordingEditor.rename(entry.audio, to: title) }
+    }
+
+    private func editSpeakers() {
+        do {
+            speakers = SpeakerNamesModel(document: try TranscriptFiles.load(for: entry.audio))
+        } catch {
+            Log.transcription.error("Speakers not editable: \(error.localizedDescription, privacy: .public)")
+            let alert = NSAlert()
+            alert.messageText = L10n.speakersUnavailable
+            alert.runModal()
+        }
+    }
+
     /// The tab on screen, whole: the transcript already carries its title / date / participants header.
     private var copyableText: String {
         switch tab {
-        case .transcript: entry.transcript ?? ""
+        case .notes: entry.notes ?? ""
+        case .transcript: entry.transcript ?? LibraryTranscript.plainText(transcriptTurns)
         case .live: entry.live ?? ""
         case .participants: entry.participants.joined(separator: "\n")
         }
@@ -230,6 +380,15 @@ struct LibraryDetail: View {
         }
     }
 
+    private func save(_ state: LibraryState) {
+        do {
+            try state.write(for: entry.audio)
+            onStateChanged(state)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
     /// Runs a file edit, reports failures, then tells the list (new URL after a rename).
     private func edit(_ change: () throws -> URL) {
         do {
@@ -237,75 +396,5 @@ struct LibraryDetail: View {
         } catch {
             NSAlert(error: error).runModal()
         }
-    }
-
-    /// `text` with every occurrence of each query word highlighted.
-    private func highlighted(_ text: String) -> AttributedString {
-        var result = AttributedString(text)
-        for word in query.split(whereSeparator: \.isWhitespace) {
-            var start = result.startIndex
-            while let range = result[start...].range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) {
-                result[range].backgroundColor = .yellow.opacity(0.4)
-                start = range.upperBound
-            }
-        }
-        return result
-    }
-}
-
-private struct ParticipantRow: View {
-    let participant: Participant
-    let isOrganizer: Bool
-    let onRemove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(initials)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(.tint))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(participant.displayName).font(.body.weight(.medium))
-                    if participant.isCurrentUser { badge(L10n.libraryParticipantMe) }
-                    if isOrganizer { badge(L10n.libraryParticipantOrganizer) }
-                }
-                if let email = participant.email, email != participant.displayName {
-                    Text(email).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if let status {
-                Text(status).font(.caption).foregroundStyle(.secondary)
-            }
-            Button(L10n.libraryParticipantRemove, systemImage: "minus.circle", action: onRemove)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.red)
-                .help(L10n.libraryParticipantRemove)
-        }
-    }
-
-    private var initials: String {
-        let words = participant.displayName.split(whereSeparator: { $0.isWhitespace || $0 == "." || $0 == "@" })
-        return words.prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
-    }
-
-    private var status: String? {
-        switch participant.status {
-        case .accepted: L10n.libraryParticipantAccepted
-        case .tentative: L10n.libraryParticipantTentative
-        case .pending: L10n.libraryParticipantPending
-        case .declined, .unknown: nil
-        }
-    }
-
-    private func badge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(Capsule().fill(.quaternary))
     }
 }

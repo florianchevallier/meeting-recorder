@@ -115,9 +115,10 @@ Sources/
 │   ├── MeetingRecorderApp.swift   # @main enum → NSApplication + AppDelegate, terminate handshake
 │   └── AppDependencies.swift      # Object graph (settings, permissions, coordinators…)
 ├── StatusBar/              # Status bar UI
-│   ├── StatusBarController.swift  # NSStatusItem + NSPopover, IconState (pure) + cached NSImages
-│   ├── StatusBarMenu.swift        # Popover SwiftUI; TimelineView only around the duration/ring
-│   ├── StatusBarMenuButtons.swift # Record disc + quick action buttons
+│   ├── StatusBarController.swift  # NSStatusItem + NSPopover, IconState (pure) + cached NSImages, icon only (discreet: duration in the popover)
+│   ├── StatusBarMenu.swift        # Popover SwiftUI: now row, banner, agenda, footer; 1 s TimelineView only on the duration
+│   ├── StatusBarMenuButtons.swift # Record disc
+│   ├── StatusBarStrings.swift     # `extension L10n` for the popover + menu bar icon (parity test reads it too)
 │   ├── TranscriptionMenuSection.swift # WhisperX progress / error + Retry row
 │   ├── CalendarMenuSection.swift  # Today's meetings; TimelineView(.everyMinute) over a pure agenda
 │   ├── RecordingCoordinator.swift # Drives CaptureEngine, permission gating, RecordingError + Remedy
@@ -158,14 +159,16 @@ Sources/
 │   └── PermissionStatus.swift     # PermissionKind, PermissionStatus, SystemAudioOutcome, errors
 ├── Settings/
 │   ├── SettingsStore.swift        # @Observable, DefaultsKey-backed, UserDefaults injectable
-│   ├── SettingsWindow.swift       # TabView of 5 tabs; selected tab lives in SettingsWindowModel
+│   ├── SettingsWindow.swift       # SettingsTab (toolbar order, title, icon) + settingsTabFrame()
 │   ├── GeneralSettingsTab.swift, TranscriptionSettingsTab.swift, CalendarSettingsTab.swift,
 │   │   PermissionsSettingsTab.swift, MCPSettingsTab.swift  # one file per tab
 │   ├── TranscriptionAdvancedSection.swift, VocabularyPacksField.swift, VocabularyPackEditor.swift
-│   ├── SettingsComponents.swift   # SettingsHeader / Card / Row / Field / PermissionRow
-│   └── SettingsWindowController.swift # NSWindow (created once), NSWindowDelegate → onClose
+│   ├── SettingsComponents.swift   # PermissionRow (+ .microphone/.systemAudio/… factories)
+│   ├── SettingsStrings.swift      # L10n of the settings + onboarding windows
+│   └── SettingsWindowController.swift # NSTabViewController (.toolbar), one hosting controller per tab
 ├── Onboarding/
-│   └── OnboardingCoordinator.swift # decide() pure + Observations-driven completion
+│   ├── OnboardingCoordinator.swift # decide() pure + Observations-driven completion
+│   └── OnboardingWindow.swift     # 520×640 window: Welcome → Permissions (required: mic + system audio; recommended: accessibility + calendar) → Ready
 ├── Transcription/          # WhisperX server client + transcript rendering
 │   ├── TranscriptionCoordinator.swift # @Observable queue: upload → poll → JSON → .txt, resume, cancel
 │   ├── TranscriptionState.swift   # struct + pure reducer + TranscriptionProgress (log → %)
@@ -183,22 +186,37 @@ Sources/
 ├── LiveTranscription/      # On-device live transcript while recording (Apple SpeechAnalyzer)
 │   ├── LiveTranscript.swift       # Pure: segments per speaker (volatile → final), Markdown lines
 │   ├── LiveSpeechTranscriber.swift # actor: one SpeechAnalyzer + SpeechTranscriber per source
+│   ├── LiveTermCorrector.swift    # Pure: phonetic respelling of names / jargon (1–3 word runs), panel only
+│   ├── LiveMentionDetector.swift  # Pure: user's name in "them" → alert, 20 s cooldown
 │   ├── LiveTranscriptionCoordinator.swift # @Observable: session per recording, `<rec>.live.md`
-│   └── LiveTranscriptPanel.swift  # Floating non-activating NSPanel + SwiftUI transcript view
+│   ├── LiveTranscriptPanel.swift  # Floating non-activating NSPanel + SwiftUI transcript view
+│   └── LiveSegmentRow.swift       # One segment: speaker bar, turn label, volatile/final text
 ├── Library/                # "Library" window: every recording, full-text search
-│   ├── RecordingLibrary.swift     # Pure: sidecars → LibraryEntry, multi-word search + snippet
+│   ├── RecordingLibrary.swift     # Pure: sidecars → LibraryEntry, search + turn snippet, LibraryScope
+│   │                              #   filters, client(of:), seriesKey, LibraryState (`.library.json`)
 │   ├── RecordingEditor.swift      # Rename (all sidecars), re-link event, remove participant
-│   ├── LibraryWindow.swift        # NSWindow + NavigationSplitView: list by day, search
-│   ├── LibraryDetail.swift        # One recording: Transcript / Live / Participants, rename, re-link
+│   ├── LibraryWindow.swift        # NSWindow + 3-column NavigationSplitView: smart views, list by day, detail
+│   ├── LibraryDetail.swift        # One recording: turns, toolbar actions, inline rename, speakers sheet
+│   ├── LibraryDetailRows.swift    # List row, turn rows, speaker colors, actions menu, formats, link-to-event sheet
+│   ├── LibraryTurnList.swift      # Scrolling turn list (search match) + toolbar transcription progress
+│   ├── LibraryParticipants.swift  # Participants tab + rows, "File under client…" sheet
+│   ├── LibraryTranscript.swift    # Pure: .transcript.json / .txt / .live.md → speaker turns, matches
+│   ├── LibraryPlayer.swift        # AVPlayer model + bottom player bar (seek, 1×/1.5×/2×)
+│   ├── LibraryNotes.swift         # Pure: `.notes.md` → blocks (headings/lists/checkboxes), NoteTask, toggle
+│   ├── LibraryNotesView.swift     # Notes tab: rendered lines, tickable boxes, Edit/Done, empty state
+│   ├── LibraryActionList.swift    # "Open actions" view: every unchecked box, by recording
 │   └── LibraryStrings.swift       # `extension L10n` for the window (parity test reads it too)
 ├── MCP/
-│   ├── MCPServer.swift            # `MeetingRecorder mcp`: stdio MCP server, reads the recordings folder
+│   ├── MCPServer.swift            # `MeetingRecorder mcp`: stdio MCP server; reads, except save_notes / transcribe_file
+│   ├── MCPTranscriber.swift       # transcribe_file: upload with the app's settings, waits, writes .txt + .transcript.json
 │   └── MCPInstall.swift           # Pure: Claude Code command + `mcpServers` JSON for the Settings tab
 ├── Utils/
 │   ├── Log.swift                  # os.Logger per category (app, capture, recording, teams, …)
 │   ├── DefaultsKey.swift          # Every UserDefaults key (legacy raw values preserved)
 │   ├── Localization.swift         # L10n (EN/FR)
 │   ├── Constants.swift            # UI, TeamsDetection, Recording, App, Transcription, Permissions
+│   ├── Theme.swift                # Design tokens: Theme.Spacing / Theme.Radius + semantic colors
+│   ├── SharedComponents.swift     # StatusPill, MenuBanner (+ BannerAction), IconButton
 │   ├── FileSystemUtilities.swift  # Recordings folder (Application Support), timestamped filenames (local TZ)
 │   ├── RecordingsMigration.swift  # ~/Documents → recordings folder at launch (skips busy groups)
 │   ├── RecordingFiles.swift       # Every sidecar URL of a recording
@@ -284,8 +302,12 @@ activation, System Settings (de)activation, and a bounded 30 × 1 s recheck afte
    hardened-runtime entitlement `com.apple.security.personal-information.calendars`.
    Blocks neither onboarding nor recording.
 
-Onboarding completes on microphone + accessibility (system audio can't be granted without
-recording), or when the user closes the window. `RecordingCoordinator.start()` gates on
+Onboarding shows at first launch until the user finishes or closes it (`hasCompletedOnboarding`,
+`OnboardingCoordinator.decide`), even if permissions are already granted (reinstall). Continue is
+never greyed (system audio can't be granted without recording, a microphone not asked yet is asked at
+the first start). `PermissionMonitor.blocker` is the one "recording blocked" rule (popover now row and
+Settings → Permissions badge): microphone or system audio **denied**; not asked yet isn't blocked.
+`RecordingCoordinator.start()` gates on
 microphone granted and system audio not denied, checks that the recordings folder is writable, and
 surfaces `RecordingError` with a `Remedy` (deep link / open folder). Microphone revocation
 mid-recording stops and finalizes the recording.
@@ -301,8 +323,15 @@ open, and the end of each recording. No polling.
   `nil` = all (default). The first toggle makes it explicit, so calendars added later stay out.
   Filtering happens in the EventKit predicate; an empty selection means no events.
   "Check all" resets to `nil` (future calendars included), "Uncheck all" to `[]`.
-- **Popover**: up to 3 upcoming (incl. in progress, "in N min", join link) and 3 past
-  meetings of today; past ones link their recording (▶︎ / transcript / Finder).
+- **Popover**: a top "now" row (record disc, the meeting in progress or starting within
+  `nowRowLead` 15 min, else "New recording"; duration or state; Join; a denied mic / system audio
+  shows the problem + remedy and disables the disc), then up to 3 upcoming and 3 past meetings of
+  today, one visible action per row (Join / Play), the others on hover and in the context menu.
+  `CalendarMonitor.refresh()` dates today's recordings and checks their sidecars once
+  (`AgendaRecording`): no file I/O in `body`. The popover shows first, then refreshes;
+  `currentEvent` (recording start) matches the events in memory, no refresh.
+- **Menu bar icon**: `IconState` (pure) adds recovering and transcribing; while recording, a red
+  (non-template) dot + `mm:ss` title, ticking once a second only then.
 - **Recording ↔ event** (`CalendarMatcher`, pure): a recording started in
   `[start − 10 min, end)` belongs to the event; a meeting link wins, then the closest start.
   Linking reads the start from the filename, so it works for old recordings too.
@@ -339,7 +368,7 @@ runs one recording at a time from a queue:
    `maxSpeakers = invitees` (a range: `nbSpeaker` would force pyannote to find exactly that
    many voices); without an event `maxSpeakers` = the setting. `initialPrompt` = title +
    participant names + glossary setting + selected pack terms, the user's
-   `CustomVocabularyPack`s (Settings → Transcription: "New pack", right-click to edit, JSON in
+   `CustomVocabularyPack`s (Settings → Transcription: "New Pack…", "Edit…" on its row, JSON in
    `customVocabularyPacks`) before the built-in `VocabularyPack`s (last, so the 400-char cut
    drops them first), quotes/`$`/backticks/control chars stripped, ≤ 400 chars.
 2. `WhisperAPIClient.waitUntilAwake`: probe the public `GET /status` every 10 s while it answers
@@ -348,9 +377,10 @@ runs one recording at a time from a queue:
    (`serverDidNotWake`); any other answer goes on. Then `POST /process` (`outputFormat=json`),
    body streamed from a temp file → `<rec>.transcription-job.json` {jobId} so a relaunch resumes
    (`resumePending` at launch). A 502/503/504 on the upload probes again and resends (3 tries).
-3. Poll `GET /jobs/{id}` every 5 s (max 360); `[NN%]` in `lastLog` feeds the progress bar.
+3. Poll `GET /jobs/{id}` every 2 s (max 900, i.e. 30 min); `[NN%]` in `lastLog` feeds the progress bar.
    502/503/504 and network errors are skipped, not fatal (2 jobs run at once, others stay `pending`).
-4. `GET /jobs/{id}/result` → `<rec>.transcript.json` (raw) → `<rec>.txt` rendered →
+4. `GET /jobs/{id}/result` → `<rec>.transcript.json` (raw) → `<rec>.txt` rendered (`TranscriptFiles.save`:
+   JSON decoded once, off the main actor, like the multipart body written by `startTranscription`) →
    `DELETE /jobs/{id}` (audio and result gone from the server).
 Network errors keep the job file (resumed next launch); a failed/unknown job deletes it
 (Retry re-uploads). Cancel deletes the server job.
@@ -364,9 +394,10 @@ they match (names both sides of a 1:1). Rooms and laptop-speaker echo give no "m
 Thresholds are first guesses, to calibrate on real recordings. Renaming re-renders the
 `.txt` from the JSON, no network.
 
-**Settings tab layout**: the server (URL + key) collapses to a summary once the URL is valid
-(Edit reopens it); essentials = language, vocabulary, packs; model / max speakers / compute
-sit under "Advanced options", whose Reset (`resetTranscriptionOptions`) keeps the server.
+**Settings tab layout**: language, vocabulary (with the `n/400` prompt counter), packs (checkboxes),
+"Advanced options" (model, max speakers; Reset = `resetTranscriptionOptions`, keeps the server),
+then the server: host + Edit… (sheet: URL + key) + Test Connection (`GET /status`). The compute
+type is no longer shown (the server is a GPU, float16); `SettingsStore.migratedComputeType` resets any stored value to `float16` at launch.
 
 Note: the app is **not sandboxed**. If sandboxing is ever enabled, add
 `com.apple.security.network.client = true` (uploads) to the entitlements.
@@ -387,7 +418,39 @@ assets via `AssetInventory`, downloaded once by the system).
   gives ~0.5 s; without it volatile text lags 5–6 s. Volatile results are ~final prefixes
   (≤ 1 % revised), finals cover long stretches (10–30 s), so the panel shows volatile text
   greyed and the file only gets finals. `AnalysisContext.contextualStrings` has no effect
-  on `SpeechTranscriber` (measured), so there is no vocabulary setting.
+  on `SpeechTranscriber` (measured), hence the term correction below.
+- **Term correction** (`LiveTermCorrector`, pure but memoized per session: each run of ≤ 3 words is
+  matched once, the volatile text repeats them): display only. `transcript` and `.live.md` keep Apple's
+  raw text (and so do the panel's Copy, the MCP and the Library); the panel shows
+  `LiveTranscriptionCoordinator.displayText` (the session's corrector, kept after the stop). French only
+  (`language` starting with `fr`): the phonetic key is French, other languages are left as heard.
+  Terms = `TranscriptionHints.terms` (other participants' name words, `personName` dropping
+  "(Company)" and commas, capitalized title words, glossary entries, pack terms), minus any term
+  sharing a word with the user's names (`LiveMentionDetector.isUserName`): a respelling never
+  produces the user's name. Runs of 1–3 words vs each term on a simple French phonetic key, Levenshtein
+  similarity ≥ 0.8, best score wins (longer run on a tie). Conservative: a word the lexicon knows
+  (`NSSpellChecker` in the live language, injected, `@MainActor`; only asked about runs that would
+  be rewritten), as written or lowercased, is never rewritten, nor a run of such words ("Laurence"
+  stays, never "Laurent"; terms are filtered on the lowercased form only, so "Laurent" stays a term);
+  a run led by a common word yields to the run starting at the next word unless it scores higher
+  ("ou Le Roy" keeps "ou"); a word already spelled like a term stays; terms made only of common words
+  are dropped. Known miss: homophones the lexicon doesn't know ("Ugo" → "Hugo"). Bench of Dec 2026
+  (45 real meetings): name recall 0.67 → 0.76 (excerpts 0.49 → 0.57) but extra name occurrences
+  93 → 129; these figures predate the guards above (as-written names, common-word lead, user's
+  names out) and were not re-measured since. DictationTranscriber
+  with a custom language model and a hybrid with another engine were measured and dropped.
+- **Mention alert** (Settings → General → "Alert me when someone says my name", off by default,
+  `liveMentionAlertEnabled` + `liveMentionNicknames`): `LiveMentionDetector` (pure) looks for the
+  user's name in **Them** only, volatile included, on the raw text (before correction, so a
+  respelling can't raise a false alert): the event's `isCurrentUser` participant, else
+  `NSFullUserName()` (`personName`: no "(Company)", no commas), its first and last words alone
+  only when ≥ 3 letters and unknown to the lexicon lowercased ("Pierre", "Le" don't stand alone),
+  plus the comma-separated nicknames as typed (whole words, case/accents ignored). One notification
+  per mention (body: the name said + the time, never the meeting's words), then quiet for
+  `Constants.Live.mentionCooldown` (20 s of recording time); the segment is highlighted
+  (`mentionedSegmentIDs`, recomputed at each result: a revised volatile without the name loses
+  it). `UNUserNotificationCenter` is inert without a bundle id, like the reminders; authorization
+  is asked when the setting is turned on (`GeneralSettingsTab` → `requestMentionAuthorization`).
 - **Stop**: after the writer finishes, `end()` drains the feeders, finalizes both analyzers,
   waits for the last results; `Constants.Live.finalizationTimeout` (5 s) cancels past it.
   A stop while the model is still downloading cancels the setup instead of waiting.
@@ -396,14 +459,26 @@ assets via `AssetInventory`, downloaded once by the system).
   fall behind real time), Parakeet v3 23 % (drifts to English, hallucinates in silences),
   Nemotron 3.5 fr 26 %, WhisperKit turbo too slow for two streams. Two Apple streams ran
   30 min with no latency drift, ~1 % CPU in-process (the work runs on the Neural Engine).
-- **Panel UI** (Liquid Glass): the `NSPanel`'s content view is one `NSGlassEffectView`
-  (regular) hosting the SwiftUI view, with a transparent full-size title bar whose row holds
-  the status badge and the Copy menu (all / last 5, 10, 30 min of speech, relative to the
-  latest segment). Non-key glass looks frosted on macOS 26 — fine for text. **Follow tail**:
-  on until the content offset moves up (only the user scrolls up: wheel or trackpad, scroll
-  phases aren't emitted for a mouse wheel), back on at the bottom or via the glass "Back to
-  live" pill. Glass only on controls (pill), never on rows.
-- **Popover record button** is a filled gradient disc with a light rim, not tinted glass:
+- **Panel UI**: the `NSPanel`'s content view is one `NSGlassEffectView` hosting the SwiftUI
+  view; glass shows only in the transparent title bar row (status pill "Live" / "En direct" + elapsed time,
+  Copy menu) and the "Back to live" pill. Under the text, `windowBackgroundColor` at 92 %
+  keeps it readable over a video call. Rows: 2 pt speaker bar, label + time only at a turn
+  start (`LiveTranscript.startsTurn`), volatile text at 55 % opacity; an utterance keeps its id
+  from volatile to final. Text size ⌘+ / ⌘− (`SettingsStore.liveTranscriptFontSize`). Copy
+  (finals only): menu all / last 5, 10, 30 min / Markdown, ⌘⇧C last 5 min; ⌘C is left to the
+  text selection. First open on the right edge of the screen; closing it by hand *during a
+  session* (`SettingsStore.livePanelClosedByUser`) stops the auto-open until the popover's
+  Transcript button opens it again (closing it after the session ended doesn't). **Follow tail**
+  (`LiveFollowTail`, pure): off only when the user scrolls up (a trackpad scroll phase, or for a
+  wheel, which emits no phase, an upward move while neither content nor window changed size),
+  back on at the bottom or via "Back to live", which adds a bottom content margin so it never hides the
+  last line. Short content sits at the top (`.defaultScrollAnchor(.top, for: .alignment)`); only the
+  initial offset and size changes anchor at the bottom. The pill shows "Preparing" in grey (orange =
+  error); the recording's calendar event title (passed by `RecordingCoordinator` to `begin`) sits next to it while a
+  session runs and is the panel's title.
+  An unsupported language is named in the interface language (`unavailableStatus`, tested) with a "Change
+  Language…" button to the Transcription tab.
+- **Popover record button** is a flat red 36 pt disc (hover = slight brightness only), not tinted glass:
   `.glassProminent` / `.glassEffect(.tint)` render grey in the status-item popover (the app
   isn't activated when it opens, so its glass is drawn inactive).
 - Known gap: with laptop speakers, "them" echoes into the mic and can show up under **Me**.
@@ -411,15 +486,23 @@ assets via `AssetInventory`, downloaded once by the system).
 ## MCP server (for LLM clients)
 
 `MeetingRecorder mcp` (checked in `MeetyMain.main` before `NSApplication`) speaks MCP over stdio,
-one JSON-RPC message per line, hand-written (`MCPServer`, zero dependency). It only reads the
-recordings folder, so it works with the app closed; stdout carries JSON-RPC only.
+one JSON-RPC message per line, hand-written (`MCPServer`, zero dependency). It works on the
+recordings folder with the app closed; stdout carries JSON-RPC only. Every tool reads, except two that
+write: `save_notes` (`<rec>.notes.md` only) and `transcribe_file` (`.txt` + `.transcript.json` next to the file).
+Arguments are typed (`MCPServer.Arguments`): a value of the wrong type is a tool error, not a default.
 Install: `claude mcp add meety -- /Applications/Meety.app/Contents/MacOS/MeetingRecorder mcp`.
 In the app: Settings → AI assistants (`MCPSettingsTab`) shows the Claude Code command and the
 `mcpServers` JSON for Claude Desktop, both built by `MCPInstall` from `Bundle.main.executablePath`
 (so they follow the copy of Meety that is running), each with a Copy button.
-- `list_recordings(query?, limit?)` → `RecordingLibrary.load/search`; `get_transcript(id)` → `.txt`,
-  else `.live.md`; `get_live_transcript()` → the `*.partial.m4a` touched < 60 s ago (older = crash).
-- `id` comes from the LLM: plain `meeting_*.m4a` filename only, no path, no `.partial`.
+- `list_recordings(query?, client?, since?, until?, has_notes?, untranscribed?, limit?)` →
+  `RecordingLibrary.load/search` (notes searched too); each line gives client, series and notes yes/no;
+  `since`/`until` are ISO days (local, inclusive) or ISO date-times. `get_transcript(id)` → `.txt`,
+  else `.live.md`; `get_notes(id)`; `save_notes(id, markdown)` → atomic write of `<rec>.notes.md` only,
+  ≤ 200 KB (`LibraryNotes.maxSize`), blank refused; different notes already there go to the Trash first
+  (`MCPServer.trash`, injected by tests; said in the tool description); its description asks for Summary / Decisions /
+  Actions as `- [ ] Who: what (due date)` / Open questions; `get_live_transcript()` → the `*.partial.m4a` touched < 60 s ago (older = crash).
+- `id` comes from the LLM: plain `meeting_*.m4a` filename only, no path, no `.partial` (one check,
+  `recording(_:in:)`, for every tool taking an id).
 - Live text = `.live.md` finals (10–30 s behind); the volatile text only exists in the app process.
 - `transcribe_file(path, vocabulary?)` (`MCPTranscriber`) → any absolute file path: uploads it with
   the app's settings + keychain key (`vocabulary` = LLM-picked terms, prepended to the glossary), blocks until the job ends, writes `.transcript.json` + `.txt` next to the
@@ -436,9 +519,47 @@ moves every `meeting_*` file, grouped by recording (`groupKey` strips the sideca
 may contain dots). A group touched in the last 10 min is left for the next launch (another Meety
 instance may be recording); an existing destination is never overwritten. Same volume ⇒ rename.
 
-The Library window (popover → Library) lists every recording by day; search is in memory
-(`localizedStandardContains`, every word must match title, participants, `.txt` or `.live.md`),
-no index. It reloads on `calendar.recordings` changes and when a transcription ends.
+The Library window ("Library" / "Bibliothèque" everywhere, title included; popover → Library) has three columns: smart views, recordings by day, detail.
+Views (`LibraryScope`, pure filters in `RecordingLibrary`): All, Pinned, This week, To review (not
+transcribed, or a "Speaker N" / "Intervenant N" turn left in the `.txt`), Open actions, then Clients and Series.
+Client = `.library.json` `client` if set ("File under client…", a sheet), else the most frequent
+participant email domain that is neither the user's (`userDomain`: first `isCurrentUser` email of the
+whole Library) nor a webmail. Series = `event.id` before "@" (the `calendarItemIdentifier` shared by
+every occurrence), else the folded title; listed from two different start dates.
+`<rec>.library.json` {pinned, client?} is written only when not default; pin / client update the
+entry in memory (no reload). Like every sidecar it is renamed by `RecordingEditor` (`<base>.*`);
+`groupKey` must know its suffix (`RecordingsMigration`) for that. Search applies to the chosen
+view and is in memory (fields folded for case and accents once at load, every word must match title,
+participants with their emails, `.txt`, `.live.md` or `.notes.md`, 150 ms debounce), no index; a hit's snippet
+comes from the matching turn ("Claire Martin · 00:18" + text). The popover's Play opens the Library on that recording and plays it, a click on a past meeting
+just opens it (`LibraryWindowController.show(selecting:playing:)`), never the audio file. Detail tabs with no content are left out, except Notes.
+**Notes** (`<rec>.notes.md`, written by an MCP client's `save_notes` or in the Library): first tab,
+selected when the file exists. `LibraryNotes` (pure) splits it into lines: headings, bullets,
+`- [ ]` / `- [x]` boxes (`NoteTask` = line, text, done), numbered items keep their number, a tab is one
+level, ``` blocks render monospaced and their boxes don't count; inline styling by
+`AttributedString(markdown:)`. Ticking a box re-reads the file and flips that line only if it still
+holds that task in that state (else no-op), then writes atomically. Edit = plain `TextEditor`; Done
+re-reads the file and asks Replace / Cancel if it changed since the editor opened (MCP write); Cancel /
+Escape on a changed draft asks first; blank text moves the file to the Trash. The draft lives in
+`LibraryNavigation.notesDrafts` ([audio URL: draft], follows a rename), so a tab or recording change
+(popover included) keeps it and coming back reopens the editor on the Notes tab. ⌘⏎ is Done only
+(Transcribe has no shortcut). A notes write re-reads
+that one entry (`LibraryEntry.with(notes:)`), no folder reload. Without notes: explanation + "Write notes" + a button to
+Settings → AI assistants (`onOpenAssistantSettings`, wired in `AppDependencies`). **Open actions**
+(sidebar, badge = count): every unchecked box of the view's recordings, grouped by recording; the box
+ticks it in the file, a click opens the recording. **Popover "Last time"**: under an upcoming / in-progress
+meeting, `RecordingLibrary.lastTime(before:in:)` (pure) = newest recording of the same series started
+before `start − 10 min`, else of the same client, with the open actions of that whole group; click →
+Library on it. `CalendarMenuSection` loads the entries off main when `calendar.recordings` changes,
+without audio headers (`load(_:withDuration: false)`, as `list_recordings` does).
+Colors: "Me" (and the event's `isCurrentUser` name) `.meetyMe`, "Them" `.meetyThem`, others a
+palette without red or pink; the speakers sheet uses the same names, numbering and colors. "Link to event" is a sheet: a reopened popover crashed on macOS 27. It reloads on `calendar.recordings` changes, when a
+transcription ends and after an edit (speaker names included, also from the popover's speakers
+window: `SpeakerNamesWindowController(onSaved:)` → `LibraryWindowController.reload()`). The detail shows speaker turns
+(`LibraryTranscript`: `.transcript.json`, else the `.txt`; the `.live.md` the same way) and an
+in-window player (`LibraryPlayer`, shared with the speakers sheet's 5 s samples): click a timestamp
+to seek, space toggles play, ⌘G / ⇧⌘G walk the search matches. Speaker naming is a sheet here;
+the popover still opens `SpeakerNamesWindowController`. Durations come from `AVAudioFile` at load.
 Edits go through `RecordingEditor` (disabled while that recording is being transcribed):
 rename (title in `.meeting.json` + every `<base>.*` file, timestamp kept, all names checked
 before any move), re-link to another event of the same day (`CalendarMonitor.events(onDayOf:)`,
@@ -450,9 +571,29 @@ transcription reads for its hints) and re-render the `.txt` header; "Transcribe 
 EN (default) + FR via `L10n` (`Bundle.resources`, **not** `Bundle.module`: the SwiftPM
 accessor for an executable only looks at the `.app` root and at the compile machine's
 absolute build path, so a CI-built release trapped on launch — 0.2.0-beta). Both `.strings` files must carry
-identical key sets, and every key referenced from `Localization.swift` must exist —
+identical key sets, and every key referenced from `Localization.swift`, `LibraryStrings.swift`, `SettingsStrings.swift` or
+`StatusBarStrings.swift` must exist —
 both enforced by `Tests/L10nParityTests.swift`. Format arguments go through
 `L10n.string(_:arguments:)` (never pass a `[CVarArg]` to the variadic overload).
+Plurals: one key per form (`….one` / `….other`) picked in `L10n`, never a `%@` suffix.
+UI text: "…" (not "..."), no emoji, "System Settings" / "Réglages Système", no "Please" / "Veuillez".
+
+### Design system
+
+Native first. Text uses system text styles (`.body`, `.callout`, `.caption`…), not `.system(size:)`
+(one exception: the live panel's transcript text, `.system(size: settings.liveTranscriptFontSize)`, since ⌘+ / ⌘−
+set a point size no text style can follow);
+hierarchy comes from weight and `.primary` / `.secondary` / `.tertiary`, accent = the system accent
+color, no decorative gradients. `Theme.Spacing` (xs 4, s 8, m 12, l 16, xl 24) and `Theme.Radius`
+(row 8, card 12) in `Utils/Theme.swift`; semantic colors `.meetyRecording` (red: the only
+strong color, recording / live), `.meetyMe` (accent), `.meetyThem` (teal), `.meetyWarning` (orange).
+Shared views in `Utils/SharedComponents.swift`: `StatusPill` (dot + label status), `MenuBanner`
+(inline error / job in progress, `.quaternary` card, one `.borderedProminent` action), `IconButton`
+(24 × 24 pt, `help` = tooltip + VoiceOver label). Every icon-only button gets an `.accessibilityLabel`.
+Settings and onboarding are native `Form { Section }.formStyle(.grouped)` (`Toggle { title; help }`,
+`LabeledContent`, help in section footers); the settings window is a toolbar-style `NSTabViewController`,
+600 pt wide, sized to each tab (`preferredContentSize`, capped at 640 pt), Permissions badged while recording
+is blocked. General → "Open at login" uses `SMAppService.mainApp` (hidden for a bare binary).
 
 ## Logging
 
@@ -512,8 +653,17 @@ Swift Testing (`@Test`/`#expect`) in `Tests/`, run by CI on every push/PR/tag:
 - `TranscriptionHintsTests`, `VocabularyPackTests`, `TranscriptTests` (server JSON shape), `SpeakerLabelerTests`,
   `TranscriptRendererTests`, `VoiceActivityRecorderTests`, `RecordingFilesTests`
 - `LiveTranscriptTests` — volatile/final reducer, speaker interleaving, Markdown
+- `LiveTermCorrectorTests` (fictitious names, `Set` lexicon), `LiveMentionDetectorTests` — respelling, common
+  words untouched, no double replacement, "Laurence" ≠ "Laurent", "ou Le Roy"; name variants, directory
+  names, whole words, "them" only, cooldown; `LiveTranscriptionCoordinatorTests` — `handle` volatile → final:
+  one highlight, one alert, no alert from a respelling, respelling on display only (injected
+  `prepareLocale` / `notifyMention`)
+- `LibraryTranscriptTests` — JSON / `.txt` / `.live.md` → turns, matches, duration format, highlight, speaker sample start
 - `RecordingsMigrationTests` (temp dirs: groups, busy skip, no overwrite), `RecordingLibraryTests`, `RecordingEditorTests`
-- `MCPServerTests` (+ `MCPInstallTests`) — JSON-RPC lines in/out on a temp recordings folder: tools, bad ids, live freshness
+- `MCPServerTests` (+ `MCPInstallTests`) — JSON-RPC lines in/out on a temp recordings folder: tools, bad ids, live freshness,
+  notes (only the sidecar written, size cap, replaced notes trashed through an injected trash), list filters
+- `LibraryNotesTests` — blocks, tasks (CRLF), toggle (stale line refused), write / blank removes;
+  `RecordingLibraryTests` also covers notes search, the Open actions scope and `lastTime`
 - Tests needing `UserDefaults` use `ScratchDefaults.make()` (in-memory subclass), never
   `UserDefaults(suiteName:)`: cfprefsd persists every suite to `~/Library/Preferences`,
   asynchronously and even after the process exits, so cleanup can't keep up.

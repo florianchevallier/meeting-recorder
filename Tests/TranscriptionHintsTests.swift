@@ -55,12 +55,43 @@ struct TranscriptionHintsTests {
         #expect(!long.contains("sprint"))
     }
 
+    @Test("The uncut prompt is what make() cuts, so Settings can count past the limit")
+    func uncutPrompt() {
+        #expect(TranscriptionHints.uncutPrompt(glossary: "", packTerms: []).isEmpty)
+        #expect(
+            TranscriptionHints.uncutPrompt(glossary: " Meety\n", packTerms: ["sprint", "backlog"])
+                == "Meety. sprint, backlog")
+
+        let glossary = Array(repeating: "mot", count: 200).joined(separator: " ")
+        #expect(TranscriptionHints.uncutPrompt(glossary: glossary, packTerms: []).count == 799)
+        let cut = TranscriptionHints.make(event: nil, glossary: glossary, maxSpeakers: 2).initialPrompt ?? ""
+        #expect(TranscriptionHints.uncutPrompt(glossary: glossary, packTerms: []).hasPrefix(cut))
+    }
+
     @Test("The prompt is cut at a word boundary")
     func promptLength() {
         let glossary = Array(repeating: "mot", count: 200).joined(separator: " ")
         let prompt = TranscriptionHints.make(event: nil, glossary: glossary, maxSpeakers: 2).initialPrompt ?? ""
         #expect(prompt.count <= TranscriptionHints.maxPromptLength)
         #expect(prompt.hasSuffix("mot"))
+    }
+
+    @Test("Live terms: name words, capitalized title words, glossary entries and packs, once each")
+    func terms() {
+        let terms = TranscriptionHints.terms(
+            event: event, glossary: "WhisperX, Kubernetes;\nNode.js", packTerms: ["sprint", "kubernetes"])
+        // Florian is the current user: a respelling must never produce his name.
+        #expect(terms == ["Alice", "Bob", "Point", "WhisperX", "Kubernetes", "Node.js", "sprint"])
+        #expect(TranscriptionHints.terms(event: nil, glossary: " ", packTerms: []).isEmpty)
+    }
+
+    @Test("Live terms: a directory name loses its company and commas")
+    func directoryName() {
+        let event = F.event(
+            "e", F.date(10), F.date(11), title: "x", organizer: F.person("Lemoine, Gaspard (Acme)"),
+            attendees: [F.person("Vandermeer, Ophélie (Globex)", me: true)])
+        #expect(TranscriptionHints.terms(event: event, glossary: "", packTerms: []) == ["Lemoine", "Gaspard"])
+        #expect(TranscriptionHints.personName("Lemoine,Gaspard  (Acme)") == "Lemoine Gaspard")
     }
 
     @Test("Control characters and quotes become spaces, whitespace collapses")

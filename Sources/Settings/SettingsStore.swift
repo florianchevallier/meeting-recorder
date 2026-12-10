@@ -26,6 +26,7 @@ final class SettingsStore {
         static let calendarReminderLeadMinutes = Constants.Calendar.defaultReminderLeadMinutes
         static let liveTranscriptionEnabled = true
         static let transcriptionOnlyWithMeeting = false
+        static let liveTranscriptFontSize: Double = 13  // NSFont .body size on macOS
     }
 
     // MARK: - Properties
@@ -135,6 +136,29 @@ final class SettingsStore {
         }
     }
 
+    /// The user closed the live panel during a session: it no longer opens by itself.
+    var livePanelClosedByUser: Bool {
+        didSet { defaults.set(livePanelClosedByUser, for: .livePanelClosedByUser) }
+    }
+
+    /// Point size of the live panel's text (⌘+ / ⌘−).
+    var liveTranscriptFontSize: Double {
+        didSet { defaults.set(liveTranscriptFontSize, for: .liveTranscriptFontSize) }
+    }
+
+    /// Notify (and highlight the line) when the others say the user's name in the live transcript.
+    var liveMentionAlertEnabled: Bool {
+        didSet {
+            defaults.set(liveMentionAlertEnabled, for: .liveMentionAlertEnabled)
+            Log.settings.debug("Live mention alert: \(self.liveMentionAlertEnabled)")
+        }
+    }
+
+    /// Other names the user answers to, comma-separated (see `LiveMentionDetector.names`).
+    var liveMentionNicknames: String {
+        didSet { defaults.set(liveMentionNicknames, for: .liveMentionNicknames) }
+    }
+
     /// Automatic transcription skips recordings without a calendar event.
     var transcriptionOnlyWithMeeting: Bool {
         didSet {
@@ -159,7 +183,8 @@ final class SettingsStore {
 
     // MARK: - Initialization
 
-    init(defaults: UserDefaults = .standard) {
+    // swiftlint:disable:next function_body_length
+    init(defaults: UserDefaults = .standard) {  // one assignment per setting: splitting it would only scatter them
         self.defaults = defaults
 
         self.transcriptionEnabled =
@@ -179,9 +204,7 @@ final class SettingsStore {
         let nbSpeakerValue = defaults.integer(for: .nbSpeaker)
         self.nbSpeaker = nbSpeakerValue == 0 ? Defaults.nbSpeaker : nbSpeakerValue
 
-        self.computeType =
-            defaults.string(for: .computeType)
-            ?? Defaults.computeType
+        self.computeType = Self.migratedComputeType(defaults)
         self.transcriptionGlossary =
             defaults.string(for: .transcriptionGlossary)
             ?? Defaults.transcriptionGlossary
@@ -207,6 +230,12 @@ final class SettingsStore {
         self.transcriptionOnlyWithMeeting =
             defaults.object(for: .transcriptionOnlyWithMeeting) as? Bool
             ?? Defaults.transcriptionOnlyWithMeeting
+        self.livePanelClosedByUser = defaults.bool(for: .livePanelClosedByUser)
+        self.liveTranscriptFontSize =
+            defaults.object(for: .liveTranscriptFontSize) as? Double
+            ?? Defaults.liveTranscriptFontSize
+        self.liveMentionAlertEnabled = defaults.bool(for: .liveMentionAlertEnabled)
+        self.liveMentionNicknames = defaults.string(for: .liveMentionNicknames) ?? ""
         self.vocabularyPacks = Set(defaults.object(for: .vocabularyPacks) as? [String] ?? [])
         self.customVocabularyPacks =
             (defaults.object(for: .customVocabularyPacks) as? Data)
@@ -234,6 +263,10 @@ final class SettingsStore {
         calendarSelectedIDs = nil
         liveTranscriptionEnabled = Defaults.liveTranscriptionEnabled
         transcriptionOnlyWithMeeting = Defaults.transcriptionOnlyWithMeeting
+        livePanelClosedByUser = false
+        liveTranscriptFontSize = Defaults.liveTranscriptFontSize
+        liveMentionAlertEnabled = false
+        liveMentionNicknames = ""
         vocabularyPacks = []
         Log.settings.info("Reset to defaults")
     }
@@ -276,5 +309,18 @@ final class SettingsStore {
             return false
         }
         return url.scheme == "http" || url.scheme == "https"
+    }
+}
+
+extension SettingsStore {
+    /// No longer shown in Settings (the server is a GPU): an old hidden choice (int8…) must not
+    /// keep reaching the server, so it goes back to the default.
+    fileprivate static func migratedComputeType(_ defaults: UserDefaults) -> String {
+        if let stored = defaults.string(for: .computeType), stored != Defaults.computeType {
+            defaults.set(Defaults.computeType, for: .computeType)
+            Log.settings.info(
+                "Compute type \(stored, privacy: .public) reset to \(Defaults.computeType, privacy: .public)")
+        }
+        return Defaults.computeType
     }
 }

@@ -265,16 +265,9 @@ final class PermissionMonitor {
         microphone == .granted && systemAudio != .denied
     }
 
-    /// Onboarding completes on microphone + accessibility; system audio can only
-    /// be granted by recording (or the Verify button), so it must not block.
-    var isOnboardingSatisfied: Bool {
-        microphone == .granted && accessibility == .granted
-    }
-
-    var blockers: [PermissionKind] {
-        var result: [PermissionKind] = []
-        if microphone != .granted { result.append(.microphone) }
-        if systemAudio == .denied { result.append(.systemAudio) }
-        return result
+    /// The permission that blocks recording, if any: the one rule for the popover and the Settings badge
+    /// (denied only; a microphone not asked yet is asked at start).
+    var blocker: PermissionKind? {
+        RecordingBlocker.permission(microphone: microphone, systemAudio: systemAudio)
     }
 }

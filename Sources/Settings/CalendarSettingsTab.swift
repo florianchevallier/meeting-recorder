@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 // MARK: - Calendar Tab
@@ -27,135 +26,107 @@ struct CalendarSettingsTab: View {
         return result
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                SettingsHeader(
-                    icon: "calendar",
-                    gradientColors: [.red, .orange],
-                    title: L10n.settingsCalendarHeaderTitle,
-                    subtitle: L10n.settingsCalendarHeaderSubtitle
-                )
+    private var isGranted: Bool { permissionMonitor.calendar == .granted }
 
-                SettingsCard {
-                    SettingsPermissionRow(
-                        title: L10n.permissionCalendarTitle,
-                        description: L10n.permissionCalendarDescription,
-                        icon: "calendar",
-                        status: permissionMonitor.calendar,
-                        request: { await permissionMonitor.requestCalendar() },
-                        openSettings: { permissionMonitor.openSystemSettings(for: .calendar) }
+    /// Reminder leads offered, plus a stored value from the old stepper (0…30) so the picker never shows blank.
+    private var leadChoices: [Int] {
+        Set([0, 1, 2, 5, 10, 15, settings.calendarReminderLeadMinutes]).sorted()
+    }
+
+    var body: some View {
+        Form {
+            if !isGranted {
+                Section {
+                    MenuBanner(
+                        icon: "calendar.badge.exclamationmark",
+                        tint: .meetyWarning,
+                        title: L10n.settingsCalendarPermissionTitle,
+                        detail: L10n.permissionCalendarDescription,
+                        action: BannerAction(
+                            title: permissionMonitor.calendar == .denied
+                                ? L10n.onboardingButtonOpenPreferences : L10n.onboardingButtonAuthorize,
+                            perform: { Task { await permissionMonitor.requestCalendar() } }
+                        )
                     )
                 }
+            }
 
-                SettingsCard {
-                    SettingRow(
-                        icon: "calendar.badge.checkmark",
-                        iconColor: .red,
-                        title: L10n.settingsCalendarEnabledTitle,
-                        subtitle: L10n.settingsCalendarEnabledSubtitle
-                    ) {
-                        Toggle("", isOn: $settings.calendarEnabled)
-                            .toggleStyle(.switch)
+            Group {
+                Section {
+                    Toggle(isOn: $settings.calendarEnabled) {
+                        Text(L10n.settingsCalendarEnabledTitle)
+                        Text(L10n.settingsCalendarEnabledSubtitle)
                     }
-
-                    Divider()
-                        .padding(.leading, 52)
-
-                    SettingRow(
-                        icon: "bell.badge.fill",
-                        iconColor: .orange,
-                        title: L10n.settingsCalendarRemindersTitle,
-                        subtitle: L10n.settingsCalendarRemindersSubtitle
-                    ) {
-                        Toggle("", isOn: $settings.calendarRemindersEnabled)
-                            .toggleStyle(.switch)
+                    Toggle(isOn: $settings.calendarRemindersEnabled) {
+                        Text(L10n.settingsCalendarRemindersTitle)
+                        Text(L10n.settingsCalendarRemindersSubtitle)
                     }
                     .disabled(!settings.calendarEnabled)
-
                     if settings.calendarRemindersEnabled {
-                        Divider()
-                            .padding(.leading, 52)
-
-                        SettingRow(
-                            icon: "clock.fill",
-                            iconColor: .orange,
-                            title: L10n.settingsCalendarLeadTitle,
-                            subtitle: L10n.settingsCalendarLeadMinutes(settings.calendarReminderLeadMinutes)
-                        ) {
-                            Stepper(
-                                "",
-                                value: $settings.calendarReminderLeadMinutes,
-                                in: 0...30
-                            )
-                            .labelsHidden()
+                        Picker(L10n.settingsCalendarLeadTitle, selection: $settings.calendarReminderLeadMinutes) {
+                            ForEach(leadChoices, id: \.self) { minutes in
+                                Text(
+                                    minutes == 0
+                                        ? L10n.settingsCalendarLeadOnTime : L10n.settingsCalendarLeadMinutes(minutes)
+                                )
+                                .tag(minutes)
+                            }
                         }
                         .disabled(!settings.calendarEnabled)
                     }
                 }
 
                 if settings.calendarEnabled, !calendar.calendars.isEmpty {
-                    SettingsCard {
-                        HStack {
-                            Label {
-                                Text(L10n.settingsCalendarPickerTitle)
-                                    .font(.system(size: 14, weight: .medium))
-                            } icon: {
-                                Image(systemName: "checklist")
-                                    .foregroundColor(.red)
-                            }
-
-                            Spacer()
-
-                            Button(
-                                calendar.allSelected
-                                    ? L10n.settingsCalendarPickerDeselectAll : L10n.settingsCalendarPickerSelectAll
-                            ) {
-                                calendar.setAllSelected(!calendar.allSelected)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        }
-
-                        Text(L10n.settingsCalendarPickerHelp)
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-
-                        ForEach(accounts, id: \.name) { account in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(account.name.isEmpty ? L10n.settingsCalendarPickerOtherAccount : account.name)
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.secondary)
-
-                                ForEach(account.calendars) { info in
-                                    Toggle(
-                                        isOn: Binding(
-                                            get: { calendar.isSelected(info) },
-                                            set: { _ in calendar.toggle(info) }
-                                        )
-                                    ) {
-                                        HStack(spacing: 8) {
-                                            Circle()
-                                                .fill(
-                                                    info.color.map {
-                                                        Color(red: $0.red, green: $0.green, blue: $0.blue)
-                                                    } ?? .gray
-                                                )
-                                                .frame(width: 10, height: 10)
-                                            Text(info.title)
-                                                .font(.system(size: 13))
-                                        }
-                                    }
-                                    .toggleStyle(.checkbox)
-                                }
-                            }
-                        }
-                    }
+                    calendarPicker
                 }
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 32)
+            .disabled(!isGranted)
         }
-        .background(Color(.windowBackgroundColor))
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private var calendarPicker: some View {
+        Section {
+            ForEach(accounts, id: \.name) { account in
+                // One section, accounts as captions: a header can't hold both them and the button.
+                if accounts.count > 1 {
+                    Text(account.name.isEmpty ? L10n.settingsCalendarPickerOtherAccount : account.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(account.calendars) { info in
+                    Toggle(
+                        isOn: Binding(
+                            get: { calendar.isSelected(info) },
+                            set: { _ in calendar.toggle(info) }
+                        )
+                    ) {
+                        Label {
+                            Text(info.title)
+                        } icon: {
+                            Image(systemName: "circle.fill")
+                                .foregroundStyle(
+                                    info.color.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? .gray)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+        } header: {
+            HStack {
+                Text(L10n.settingsCalendarPickerTitle)
+                Spacer()
+                Button(
+                    calendar.allSelected
+                        ? L10n.settingsCalendarPickerDeselectAll : L10n.settingsCalendarPickerSelectAll
+                ) {
+                    calendar.setAllSelected(!calendar.allSelected)
+                }
+                .buttonStyle(.link)
+            }
+        } footer: {
+            Text(L10n.settingsCalendarPickerHelp)
+        }
     }
 }

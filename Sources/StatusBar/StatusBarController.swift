@@ -6,16 +6,24 @@ import Observation
 enum IconState: CaseIterable, Sendable {
     case ready
     case teamsDetected
+    case transcribing
     case recording
+    case recovering
     case finishing
 
-    init(isStopping: Bool, isRecording: Bool, isTeamsMeetingDetected: Bool) {
+    init(
+        isStopping: Bool, isRecovering: Bool, isRecording: Bool, isTranscribing: Bool, isTeamsMeetingDetected: Bool
+    ) {
         if isStopping {
             self = .finishing
+        } else if isRecovering {
+            self = .recovering
         } else if isRecording {
             self = .recording
         } else if isTeamsMeetingDetected {
             self = .teamsDetected
+        } else if isTranscribing {
+            self = .transcribing
         } else {
             self = .ready
         }
@@ -23,20 +31,42 @@ enum IconState: CaseIterable, Sendable {
 
     var symbolName: String {
         switch self {
-        case .ready: return "record.circle"
-        case .teamsDetected: return "video.circle"
-        case .recording: return "record.circle.fill"
-        case .finishing: return "hourglass.circle"
+        case .ready: return "waveform"
+        case .teamsDetected: return "video"
+        case .transcribing: return "text.bubble"
+        case .recording: return "circle.fill"
+        // Still the red recording dot, with an orange badge: the recording goes on.
+        case .recovering: return "circle.badge.exclamationmark.fill"
+        case .finishing: return "hourglass"
         }
     }
+
+    /// The recording dot is red (with its badge while reconnecting); every other state follows
+    /// the menu bar's appearance.
+    var isTemplate: Bool { self != .recording && self != .recovering }
 
     var description: String {
         switch self {
         case .ready: return L10n.statusReady
         case .teamsDetected: return L10n.statusTeamsDetected
+        case .transcribing: return L10n.menuTranscriptionRunning
         case .recording: return L10n.statusRecording
+        case .recovering: return L10n.statusReconnecting
         case .finishing: return L10n.statusFinishing
         }
+    }
+}
+
+/// `mm:ss`, or `h:mm:ss` past an hour: the recording duration in the popover.
+enum ElapsedTime {
+    static func format(_ duration: TimeInterval) -> String {
+        let total = max(0, Int(duration))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
+            : String(format: "%02d:%02d", minutes, seconds)
     }
 }
 
@@ -49,6 +79,7 @@ final class StatusBarController {
     private var popover: NSPopover?
     private var icons: [IconState: NSImage] = [:]
     private var iconTask: Task<Void, Never>?
+    private var applied: IconState?
 
     private let coordinator: RecordingCoordinator
     private let permissionMonitor: PermissionMonitor
@@ -84,9 +115,9 @@ final class StatusBarController {
     func setup() {
         icons = Dictionary(
             uniqueKeysWithValues: IconState.allCases.map { state in
-                let image = NSImage(systemSymbolName: state.symbolName, accessibilityDescription: state.description)
-                image?.size = NSSize(width: 18, height: 18)
-                image?.isTemplate = true
+                let image = NSImage(systemSymbolName: state.symbolName, accessibilityDescription: state.description)?
+                    .withSymbolConfiguration(Self.symbolConfiguration(for: state))
+                image?.isTemplate = state.isTemplate
                 return (state, image ?? NSImage())
             })
 
@@ -94,6 +125,8 @@ final class StatusBarController {
         if let button = statusItem?.button {
             button.action = #selector(statusBarButtonClicked)
             button.target = self
+            button.imagePosition = .imageLeading
+            button.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         }
 
         // Let SwiftUI drive the popover size. A fixed `contentSize` taller than
@@ -112,12 +145,29 @@ final class StatusBarController {
             for await state in Observations({
                 IconState(
                     isStopping: coordinator.isStopping,
+                    isRecovering: coordinator.state.isRecovering,
                     isRecording: coordinator.isRecording,
+                    isTranscribing: coordinator.transcription.state.isTranscribing,
                     isTeamsMeetingDetected: coordinator.isTeamsMeetingDetected
                 )
             }) {
                 self?.apply(state)
             }
+        }
+    }
+
+    /// Menu bar glyphs at the bar's text size; the recording dot smaller, in red.
+    private static func symbolConfiguration(for state: IconState) -> NSImage.SymbolConfiguration {
+        switch state {
+        case .recording:
+            NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
+        case .recovering:
+            // Layers: badge first, then the dot.
+            NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.systemOrange, .systemRed]))
+        default:
+            NSImage.SymbolConfiguration(textStyle: .body, scale: .large)
         }
     }
 
@@ -138,9 +188,9 @@ final class StatusBarController {
                 self?.popover?.performClose(nil)
                 self?.livePanelController.show()
             },
-            onOpenLibrary: { [weak self] in
+            onOpenLibrary: { [weak self] recording, play in
                 self?.popover?.performClose(nil)
-                self?.libraryWindowController.show()
+                self?.libraryWindowController.show(selecting: recording, playing: play)
             }
         )
     }
@@ -162,8 +212,10 @@ final class StatusBarController {
         if popover.isShown {
             popover.performClose(nil)
         } else {
-            calendar.refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            // Show first: the refresh reads EventKit and the recordings folder.
+            let calendar = self.calendar
+            Task { calendar.refresh() }
         }
     }
 
@@ -171,6 +223,9 @@ final class StatusBarController {
 
     private func apply(_ state: IconState) {
         guard let button = statusItem?.button else { return }
+        // Discreet: icon only, no ticking duration (it lives in the popover).
+        guard applied != state else { return }
+        applied = state
         button.image = icons[state]
         button.toolTip = state.description
     }

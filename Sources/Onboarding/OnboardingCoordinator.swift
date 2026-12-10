@@ -1,74 +1,51 @@
 import os
 import Foundation
-import Observation
 
-/// First-launch onboarding: opens the Permissions tab until microphone and
-/// accessibility are granted, or until the user dismisses the window.
+/// First-launch onboarding window, shown until the user goes through it or closes it, even when
+/// permissions are already granted (reinstall). Nothing is required to go through it: a missing
+/// permission is asked again at the first recording.
 @MainActor
 final class OnboardingCoordinator {
 
     enum Decision: Equatable, Sendable {
         case alreadyComplete
-        case complete
         case present
     }
 
     private let defaults: UserDefaults
     private let permissionMonitor: PermissionMonitor
-    private let settingsWindowController: SettingsWindowController
-    private var completionTask: Task<Void, Never>?
+    private let windowController: OnboardingWindowController
 
     init(
         permissionMonitor: PermissionMonitor,
-        settingsWindowController: SettingsWindowController,
         defaults: UserDefaults = .standard
     ) {
         self.defaults = defaults
         self.permissionMonitor = permissionMonitor
-        self.settingsWindowController = settingsWindowController
+        self.windowController = OnboardingWindowController(permissionMonitor: permissionMonitor)
     }
 
     /// Pure decision, testable.
-    nonisolated static func decide(hasCompleted: Bool, microphone: PermissionStatus, accessibility: PermissionStatus)
-        -> Decision
-    {
-        if hasCompleted { return .alreadyComplete }
-        return (microphone == .granted && accessibility == .granted) ? .complete : .present
+    nonisolated static func decide(hasCompleted: Bool) -> Decision {
+        hasCompleted ? .alreadyComplete : .present
     }
 
     func presentIfNeeded() {
         permissionMonitor.refresh()
-        let decision = Self.decide(
-            hasCompleted: defaults.bool(for: .hasCompletedOnboarding),
-            microphone: permissionMonitor.microphone,
-            accessibility: permissionMonitor.accessibility
-        )
-        switch decision {
+        switch Self.decide(hasCompleted: defaults.bool(for: .hasCompletedOnboarding)) {
         case .alreadyComplete:
             return
-        case .complete:
-            Log.permissions.info("Permissions already granted — onboarding complete")
-            markCompleted()
         case .present:
             Log.permissions.info("First launch — presenting permissions onboarding")
-            settingsWindowController.onClose = { [weak self] in self?.markCompleted() }
-            settingsWindowController.show(tab: .permissions)
-            let monitor = permissionMonitor
-            completionTask = Task { [weak self] in
-                for await satisfied in Observations({ monitor.isOnboardingSatisfied }) where satisfied {
-                    self?.markCompleted()
-                    return
-                }
-            }
+            windowController.onClose = { [weak self] in self?.markCompleted() }
+            windowController.show()
         }
     }
 
     func markCompleted() {
         guard !defaults.bool(for: .hasCompletedOnboarding) else { return }
         defaults.set(true, for: .hasCompletedOnboarding)
-        settingsWindowController.onClose = nil
-        completionTask?.cancel()
-        completionTask = nil
+        windowController.onClose = nil
         Log.permissions.info("Onboarding marked complete")
     }
 }

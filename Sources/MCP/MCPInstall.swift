@@ -8,11 +8,22 @@ enum MCPInstall {
     }
 
     /// Entry for the `mcpServers` object of `claude_desktop_config.json` and compatible clients.
+    /// Written by hand so `command` comes before `args` (dictionaries don't keep an order).
     static func clientConfigJSON(executable: String) -> String {
-        let config: [String: Any] = ["mcpServers": ["meety": ["command": executable, "args": ["mcp"]]]]
-        let data = try? JSONSerialization.data(
-            withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        return data.flatMap { String(bytes: $0, encoding: .utf8) } ?? "{}"
+        let path =
+            (try? JSONSerialization.data(
+                withJSONObject: executable, options: [.fragmentsAllowed, .withoutEscapingSlashes]))
+            .flatMap { String(bytes: $0, encoding: .utf8) } ?? "\"\""
+        return """
+            {
+              "mcpServers": {
+                "meety": {
+                  "command": \(path),
+                  "args": ["mcp"]
+                }
+              }
+            }
+            """
     }
 
     /// Single quotes only when the path has characters the shell would interpret.

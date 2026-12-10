@@ -35,7 +35,7 @@ extension CaptureFailure: LocalizedError {
         case .noInputDevice: return L10n.errorCaptureNoInputDevice
         case .writer(let detail): return L10n.errorCaptureWriter(detail)
         case .diskFull: return L10n.errorCaptureDiskFull
-        case .documentsUnavailable: return L10n.errorCaptureDocumentsUnavailable
+        case .documentsUnavailable: return L10n.errorCaptureRecordingsUnavailable
         case .alreadyRecording: return L10n.errorCaptureAlreadyRecording
         case .notRecording: return L10n.errorCaptureNotRecording
         case .stalled: return L10n.errorCaptureStalled

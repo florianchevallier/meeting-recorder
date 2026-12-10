@@ -47,12 +47,12 @@ struct CalendarMatcherTests {
     func recordingsForEvent() {
         let review = F.event("review", F.date(10), F.date(11))
         let next = F.event("next", F.date(11), F.date(11, 30))
-        let files = [F.recording(10, 2), F.recording(10, 55), F.recording(14, 0)]
+        let files = [F.agendaRecording(10, 2), F.agendaRecording(10, 55), F.agendaRecording(14, 0)]
         #expect(
-            CalendarMatcher.recordings(for: review, among: [review, next], in: files, timeZone: F.timeZone)
+            CalendarMatcher.recordings(for: review, among: [review, next], in: files)
                 == [files[0]])
         #expect(
-            CalendarMatcher.recordings(for: next, among: [review, next], in: files, timeZone: F.timeZone)
+            CalendarMatcher.recordings(for: next, among: [review, next], in: files)
                 == [files[1]])
     }
 

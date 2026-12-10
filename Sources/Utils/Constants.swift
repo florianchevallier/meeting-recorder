@@ -11,26 +11,16 @@ enum Constants {
 
     enum UI {
         // Status Bar Menu
-        static let menuWidth: CGFloat = 280
+        static let menuWidth: CGFloat = 320
+        static let menuNowRowHeight: CGFloat = 56
+        static let menuRecordButtonSize: CGFloat = 36
+        static let menuAgendaRowHeight: CGFloat = 32
+        static let menuFooterHeight: CGFloat = 36
 
         // Settings Window
-        static let windowInitialWidth: CGFloat = 720
-        static let windowInitialHeight: CGFloat = 500
-        static let windowMinWidth: CGFloat = 680
-        static let windowMinHeight: CGFloat = 400
-        static let windowMaxWidth: CGFloat = 800
-        static let windowMaxHeight: CGFloat = 700
-
-        // Control Circle
-        static let controlCircleSize: CGFloat = 120
-        static let controlButtonSize: CGFloat = 80
-        static let progressRingLineWidth: CGFloat = 3
-
-        // Recording Progress
-        static let maxRecordingDurationForProgress: TimeInterval = 3600  // 1 hour in seconds
-
-        // Quick Action Buttons
-        static let quickActionHeight: CGFloat = 44
+        /// Settings window: fixed width, height follows the selected tab up to this cap (then it scrolls).
+        static let settingsWidth: CGFloat = 600
+        static let settingsMaxHeight: CGFloat = 640
     }
 
     // MARK: - Teams Detection Constants
@@ -52,10 +42,10 @@ enum Constants {
     // MARK: - Transcription Constants
 
     enum Transcription {
-        /// Maximum polling attempts before timeout (360 × 5s = 30 minutes)
-        static let maxPollingAttempts: Int = 360
+        /// Maximum polling attempts before timeout (900 × 2 s = 30 minutes)
+        static let maxPollingAttempts: Int = 900
         /// Interval between job status polls
-        static let pollingInterval: TimeInterval = 5.0
+        static let pollingInterval: TimeInterval = 2.0
         /// Initial delay before first poll
         static let initialPollingDelay: TimeInterval = 2.0
 
@@ -116,15 +106,26 @@ enum Constants {
         static let maxBufferedChunks = 6_000
         /// Ceiling for flushing the last results after a recording stops
         static let finalizationTimeout: TimeInterval = 5.0
+        /// One "someone said your name" alert per this many seconds of recording
+        static let mentionCooldown: TimeInterval = 20
 
-        static let panelInitialWidth: CGFloat = 420
-        static let panelInitialHeight: CGFloat = 520
-        static let panelMinWidth: CGFloat = 280
+        static let panelInitialWidth: CGFloat = 360
+        static let panelInitialHeight: CGFloat = 560
+        static let panelMinWidth: CGFloat = 320
         static let panelMinHeight: CGFloat = 200
+        /// First open: this far from the right and top edges of the visible screen
+        static let panelScreenMargin: CGFloat = 16
         static let panelAutosaveName = "LiveTranscriptPanel"
         static let panelCornerRadius: CGFloat = 16
+        /// Lines longer than this are hard to read in a wide panel
+        static let textMaxWidth: CGFloat = 620
+        /// ⌘+ / ⌘− bounds for the transcript text (points)
+        static let minFontSize: Double = 11
+        static let maxFontSize: Double = 24
         /// "Copy the last N minutes" choices in the panel's Copy menu
         static let copyWindowsMinutes = [5, 10, 30]
+        /// ⌘⇧C copies this many minutes
+        static let quickCopyMinutes = 5
     }
 
     // MARK: - App Lifecycle
@@ -158,6 +159,8 @@ enum Constants {
         static let defaultReminderLeadMinutes = 1
         /// Upcoming / past rows shown in the popover (each)
         static let menuEntriesLimit = 3
+        /// The popover's top row names the next meeting once it starts within this
+        static let nowRowLead: TimeInterval = 15 * 60
         /// Event title length kept in recording filenames
         static let maxFilenameTitleLength = 60
     }

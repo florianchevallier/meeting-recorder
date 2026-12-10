@@ -1,102 +1,80 @@
 import SwiftUI
 
-/// Popover row for the WhisperX job: progress while transcribing, the error
-/// with Retry after a failure, nothing otherwise.
+/// Popover row for the WhisperX job: "Weekly sync · 42 %" over a thin progress bar while
+/// transcribing, the failed recording with Retry after a failure, nothing otherwise.
 struct TranscriptionMenuSection: View {
     let transcription: TranscriptionCoordinator
 
     var body: some View {
-        if transcription.state.isTranscribing {
-            VStack(spacing: 0) {
-                Divider().padding(.horizontal, 20)
-
-                HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(Color.purple.opacity(0.1))
-                            .frame(width: 32, height: 32)
-
-                        Image(systemName: "waveform.circle")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.purple)
-                            .symbolEffect(.pulse, options: .repeating)
-                    }
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.menuTranscriptionRunning)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
-
-                        Text(transcription.state.progress)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-
-                        if let percent = transcription.state.percent {
-                            ProgressView(value: Double(percent), total: 100)
-                                .controlSize(.small)
-                                .tint(.purple)
-                        }
-
-                        if !transcription.queue.isEmpty {
-                            Text(L10n.menuTranscriptionQueued(transcription.queue.count))
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Spacer()
-
-                    if transcription.state.status == .running,
-                        transcription.state.percent == nil
-                    {
-                        ProgressView()
-                            .controlSize(.small)
-                            .scaleEffect(0.8)
-                    }
-
-                    if transcription.current != nil {
-                        Button(L10n.menuTranscriptionCancel) { transcription.cancel() }
-                            .buttonStyle(.borderless)
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(Color.purple.opacity(0.05))
-            }
-        } else if let error = transcription.state.error {
-            VStack(spacing: 0) {
-                Divider().padding(.horizontal, 20)
-
-                HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.orange)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.menuTranscriptionError)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
-
-                        Text(error)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-
-                    Spacer()
-
-                    if transcription.lastFailed != nil {
-                        Button(L10n.menuTranscriptionRetry) { transcription.retry() }
-                            .buttonStyle(.borderless)
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(Color.orange.opacity(0.05))
+        Group {
+            if transcription.state.isTranscribing {
+                running
+            } else if let error = transcription.state.error {
+                MenuBanner(
+                    icon: "exclamationmark.triangle.fill",
+                    tint: .meetyWarning,
+                    title: transcription.lastFailed.map { L10n.menuTranscriptionFailed(Self.recordingName($0)) }
+                        ?? L10n.menuTranscriptionError,
+                    detail: error,
+                    action: transcription.lastFailed == nil
+                        ? nil : BannerAction(title: L10n.menuTranscriptionRetry) { transcription.retry() },
+                    onDismiss: { transcription.dismissError() }
+                )
             }
         }
+        .padding(.horizontal, Theme.Spacing.m)
+        .transition(.opacity)
+    }
+
+    private var running: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(spacing: Theme.Spacing.s) {
+                Text(title)
+                    .font(.callout.monospacedDigit())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+                if transcription.current != nil {
+                    Button(L10n.menuTranscriptionCancel) { transcription.cancel() }
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if let percent = transcription.state.percent {
+                ProgressView(value: Double(percent), total: 100)
+                    .controlSize(.small)
+            } else {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .controlSize(.small)
+            }
+
+            let details =
+                [transcription.state.progress]
+                + (transcription.queue.isEmpty ? [] : [L10n.menuTranscriptionQueued(transcription.queue.count)])
+            let detail = details.filter { !$0.isEmpty }.joined(separator: " · ")
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    /// "Weekly sync · 42 %", the meeting alone before the server reports a percentage.
+    private var title: String {
+        let name = transcription.current.map(Self.recordingName) ?? L10n.menuTranscriptionRunning
+        return transcription.state.percent.map { L10n.menuTranscriptionPercent(name, $0) } ?? name
+    }
+
+    /// The recording's title, else its start date, else its file name. Pure.
+    nonisolated static func recordingName(_ audio: URL) -> String {
+        let filename = audio.lastPathComponent
+        return RecordingLibrary.titleFromFilename(filename)
+            ?? CalendarMatcher.recordingDate(fromFilename: filename)?.formatted(date: .abbreviated, time: .shortened)
+            ?? audio.deletingPathExtension().lastPathComponent
     }
 }

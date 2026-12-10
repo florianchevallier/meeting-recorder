@@ -15,6 +15,23 @@ struct TranscriptTests {
          "word_segments":[{"word":"leur","start":1.572,"end":1.652,"score":0.44,"speaker":"SPEAKER_01"}]}
         """
 
+    @Test("save writes the JSON and the text, and refuses garbage before writing anything")
+    func save() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = RecordingFiles(audio: directory.appendingPathComponent("meeting_2026-09-22_10-00-00.m4a"))
+
+        await #expect(throws: (any Error).self) {
+            try await TranscriptFiles.save(Data("garbage".utf8), for: files.audio)
+        }
+        #expect(!FileManager.default.fileExists(atPath: files.transcriptJSON.path))
+
+        try await TranscriptFiles.save(Data(Self.serverJSON.utf8), for: files.audio)
+        #expect(try Data(contentsOf: files.transcriptJSON) == Data(Self.serverJSON.utf8))
+        #expect(try String(contentsOf: files.transcriptText, encoding: .utf8).contains("D'accord."))
+    }
+
     @Test("Decodes the server JSON, unaligned words and unlabeled segments included")
     func decode() throws {
         let transcript = try Transcript.decode(Data(Self.serverJSON.utf8))

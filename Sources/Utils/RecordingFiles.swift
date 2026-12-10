@@ -19,6 +19,10 @@ struct RecordingFiles: Sendable, Equatable {
     var pendingJob: URL { sibling("transcription-job.json") }
     /// On-device transcript written while recording (`LiveTranscriptionCoordinator`).
     var liveTranscript: URL { sibling("live.md") }
+    /// Pin and client set in the Library (`LibraryState`).
+    var libraryState: URL { sibling("library.json") }
+    /// Meeting notes in Markdown (summary, decisions, `- [ ]` actions), written by an MCP client or in the Library.
+    var notes: URL { sibling("notes.md") }
 
     private func sibling(_ pathExtension: String) -> URL {
         audio.deletingPathExtension().appendingPathExtension(pathExtension)

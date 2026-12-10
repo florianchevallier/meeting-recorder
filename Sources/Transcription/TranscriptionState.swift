@@ -33,6 +33,22 @@ enum TranscriptionProgress {
         let rest = message[match.range.upperBound...].trimmingCharacters(in: .whitespaces)
         return (rest.isEmpty ? message : rest, min(value, 100))
     }
+
+    /// The server's step names (French, from its WhisperX script) in the app's language;
+    /// anything else as is.
+    static func localizedStep(_ message: String) -> String {
+        let step = message.trimmingCharacters(in: CharacterSet(charactersIn: ".… "))
+        switch step {
+        case "Chargement du modèle": return L10n.transcriptionStepLoadingModel
+        case "Préparation de l'audio": return L10n.transcriptionStepPreparingAudio
+        case "Transcription": return L10n.transcriptionStepTranscribing
+        case "Alignement des timestamps": return L10n.transcriptionStepAligning
+        case "Diarisation": return L10n.transcriptionStepSpeakers
+        case "Sauvegarde des résultats": return L10n.transcriptionStepSaving
+        case "Transcription terminée": return L10n.transcriptionProgressCompleted
+        default: return message
+        }
+    }
 }
 
 // MARK: - Events
@@ -97,7 +113,7 @@ enum TranscriptionStateReducer {
 
         case .progressMessage(let log):
             let parsed = TranscriptionProgress.parse(log)
-            applyProgress(&state, parsed.message)
+            applyProgress(&state, TranscriptionProgress.localizedStep(parsed.message))
             if let percent = parsed.percent { state.percent = percent }
 
         case .saved:

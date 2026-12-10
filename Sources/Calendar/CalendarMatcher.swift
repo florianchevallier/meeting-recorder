@@ -21,22 +21,16 @@ enum CalendarMatcher {
             }
     }
 
-    /// Recordings whose start (parsed from the filename) belongs to `event`,
-    /// i.e. `event(forRecordingStartedAt:in:)` would pick it among `events`.
+    /// Recordings whose start belongs to `event`, i.e. `event(forRecordingStartedAt:in:)`
+    /// would pick it among `events`.
     static func recordings(
         for event: CalendarEvent,
         among events: [CalendarEvent],
-        in recordings: [URL],
-        timeZone: TimeZone = .current
-    ) -> [URL] {
+        in recordings: [AgendaRecording]
+    ) -> [AgendaRecording] {
         recordings
-            .filter { url in
-                guard let date = recordingDate(fromFilename: url.lastPathComponent, timeZone: timeZone) else {
-                    return false
-                }
-                return self.event(forRecordingStartedAt: date, in: events)?.id == event.id
-            }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .filter { self.event(forRecordingStartedAt: $0.start, in: events)?.id == event.id }
+            .sorted { $0.url.lastPathComponent < $1.url.lastPathComponent }
     }
 
     // MARK: Filenames
@@ -47,11 +41,15 @@ enum CalendarMatcher {
         guard let body = nameAfterPrefix(filename) else { return nil }
         let stamp = body.prefix(pattern.count)
         guard stamp.count == pattern.count else { return nil }
-        let formatter = DateFormatter()
-        formatter.dateFormat = pattern
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        return formatter.date(from: String(stamp))
+        // A parse strategy, not a `DateFormatter` per call: this runs for the whole history.
+        let strategy = Date.ParseStrategy(
+            format: """
+                \(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)_\
+                \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))-\
+                \(minute: .twoDigits)-\(second: .twoDigits)
+                """,
+            locale: Locale(identifier: "en_US_POSIX"), timeZone: timeZone, isLenient: false)
+        return try? strategy.parse(String(stamp))
     }
 
     /// `<timestamp>[_title].m4a` of `meeting_<timestamp>…`; also reads the `meeting_unified_<timestamp>…`
@@ -81,10 +79,10 @@ enum CalendarMatcher {
         return meetingHosts.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     private static func firstMeetingLink(in text: String) -> URL? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
-            return nil
-        }
+        guard let detector = linkDetector else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         return detector.matches(in: text, range: range).lazy.compactMap(\.url).first(where: isMeetingLink)
     }

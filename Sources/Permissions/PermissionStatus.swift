@@ -48,7 +48,9 @@ enum PermissionStatus: Equatable, Sendable {
         switch self {
         case .granted: return .green
         case .denied: return .red
-        case .notDetermined, .unknownUntilFirstUse: return .orange
+        case .notDetermined: return .orange
+        // Not a problem, just not known yet: neutral.
+        case .unknownUntilFirstUse: return .gray
         }
     }
 }

@@ -28,6 +28,17 @@ struct LiveTranscriptTests {
         transcript.apply(update(.them, "Dans l'idée", at: 4))
         #expect(transcript.segments.map(\.text) == ["Il va falloir vous calmer.", "Dans l'idée"])
         #expect(transcript.segments.map(\.isFinal) == [true, false])
+        #expect(transcript.segments.map(\.id) == [0, 1])
+    }
+
+    @Test("A speaker turn starts at the first segment and at each change of speaker")
+    func turns() {
+        var transcript = LiveTranscript()
+        transcript.apply(update(.them, "Bonjour.", at: 0, final: true))
+        transcript.apply(update(.them, "On commence.", at: 3, final: true))
+        transcript.apply(update(.me, "Salut.", at: 6, final: true))
+        transcript.apply(update(.them, "Alors.", at: 9))
+        #expect(transcript.segments.indices.map(transcript.startsTurn(at:)) == [true, false, true, true])
     }
 
     @Test("Speakers interleave by start time and keep their own volatile")
@@ -67,6 +78,38 @@ struct LiveTranscriptTests {
     }
 }
 
+@Suite("LiveFollowTail")
+struct LiveFollowTailTests {
+    private func metrics(_ offset: CGFloat, content: CGFloat = 1_000, container: CGFloat = 400)
+        -> LiveFollowTail.Metrics
+    {
+        LiveFollowTail.Metrics(offset: offset, contentHeight: content, containerHeight: container)
+    }
+
+    @Test("A wheel move up with unchanged sizes stops following; the bottom resumes it")
+    func wheel() {
+        #expect(!LiveFollowTail.following(true, from: metrics(600), to: metrics(500), userScrolling: false))
+        #expect(LiveFollowTail.following(false, from: metrics(500), to: metrics(590), userScrolling: false))
+    }
+
+    @Test("A shorter final or a resize moving the offset up keeps following")
+    func layoutChanges() {
+        let shorter = LiveFollowTail.following(
+            true, from: metrics(500, content: 1_000), to: metrics(450, content: 900), userScrolling: false)
+        #expect(shorter)
+        let resize = LiveFollowTail.following(
+            true, from: metrics(500, container: 400), to: metrics(450, container: 450), userScrolling: false)
+        #expect(resize)
+    }
+
+    @Test("A trackpad gesture moving up stops following even while the content changes")
+    func trackpad() {
+        #expect(
+            !LiveFollowTail.following(
+                true, from: metrics(500, content: 1_000), to: metrics(400, content: 1_050), userScrolling: true))
+    }
+}
+
 @Suite("LiveSpeechTranscriber locale")
 struct LiveLocaleTests {
     @Test("A bare language code gets the Mac's region, or the language's home region")
@@ -95,6 +138,25 @@ struct LiveTranscriptClipboardTests {
         #expect(transcript.plainText(lastMinutes: 5) == "[10:50] \(them) : presque\n[11:40] \(them) : fin")
         #expect(transcript.plainText(lastMinutes: 10).components(separatedBy: "\n").count == 3)
         #expect(transcript.plainText().components(separatedBy: "\n").count == 4)
+        transcript.apply(LiveTranscriptUpdate(speaker: .me, text: "en cours", start: 800, isFinal: false))
+        #expect(transcript.plainText(lastMinutes: 5) == "[10:50] \(them) : presque\n[11:40] \(them) : fin")
         #expect(LiveTranscript().plainText(lastMinutes: 5).isEmpty)
+    }
+}
+
+@Suite("LiveTranscriptionCoordinator errors")
+@MainActor
+struct LiveTranscriptionErrorTests {
+    @Test("An unsupported language is named in the interface language and offers to change it")
+    func unsupportedLanguage() {
+        let status = LiveTranscriptionCoordinator.unavailableStatus(
+            for: LiveTranscriptionFailure.unsupportedLanguage("fr"), interfaceLocale: Locale(identifier: "en"))
+        #expect(status == .unavailable(L10n.liveErrorUnsupportedLanguage("French"), languageUnsupported: true))
+    }
+
+    @Test("Other failures don't offer a language change")
+    func otherFailure() {
+        let status = LiveTranscriptionCoordinator.unavailableStatus(for: LiveTranscriptionFailure.analyzer("boom"))
+        #expect(status == .unavailable(L10n.liveErrorUnavailable("boom")))
     }
 }

@@ -35,23 +35,23 @@ struct VocabularyPackEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(isNew ? L10n.settingsPackEditorTitleNew : L10n.settingsPackEditorTitleEdit)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.headline)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.settingsPackEditorName)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.callout.weight(.medium))
                 TextField(L10n.settingsPackEditorNamePlaceholder, text: $name)
                     .textFieldStyle(.roundedBorder)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.settingsPackEditorTerms)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.callout.weight(.medium))
                 TextField(L10n.settingsPackEditorTermsPlaceholder, text: $termsText, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(5...10)
                 Text(L10n.settingsPackEditorHelp)
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
 

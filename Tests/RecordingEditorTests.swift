@@ -34,7 +34,7 @@ struct RecordingEditorTests {
         let directory = try scratch()
         defer { try? fileManager.removeItem(at: directory) }
         let audio = directory.appendingPathComponent("meeting_2026-09-22_10-00-00_Old.m4a")
-        for suffix in [".m4a", ".live.md", ".activity.json", ".speakers.json"] {
+        for suffix in [".m4a", ".live.md", ".activity.json", ".speakers.json", ".library.json", ".notes.md"] {
             try touch("meeting_2026-09-22_10-00-00_Old" + suffix, in: directory)
         }
         try touch("meeting_2026-09-22_10-00-00_Older.m4a", in: directory)
@@ -49,6 +49,8 @@ struct RecordingEditorTests {
                 "meeting_2026-09-22_10-00-00_Point hebdo.m4a", "meeting_2026-09-22_10-00-00_Point hebdo.live.md",
                 "meeting_2026-09-22_10-00-00_Point hebdo.activity.json",
                 "meeting_2026-09-22_10-00-00_Point hebdo.speakers.json",
+                "meeting_2026-09-22_10-00-00_Point hebdo.library.json",
+                "meeting_2026-09-22_10-00-00_Point hebdo.notes.md",
                 "meeting_2026-09-22_10-00-00_Point hebdo.meeting.json", "meeting_2026-09-22_10-00-00_Older.m4a",
             ])
         #expect(try MeetingMetadata.read(forRecording: renamed).event.title == "Point / hebdo")

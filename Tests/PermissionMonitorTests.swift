@@ -112,26 +112,25 @@ struct PermissionMonitorTests {
         #expect(monitor.microphone == .granted)
     }
 
-    @Test("Derived flags: recording allowed, onboarding satisfied, blockers")
+    @Test("Derived flags: recording allowed, blocker (denied only)")
     func derived() {
         let probes = FakeProbes()
         let monitor = PermissionMonitor(probes: probes, systemAudioProbe: nil, defaults: makeDefaults())
         #expect(!monitor.isRecordingAllowed)
-        #expect(monitor.blockers == [.microphone])
+        #expect(monitor.blocker == nil)  // not asked yet is not blocked: the start asks
+
+        probes.microphone = .denied
+        monitor.refresh()
+        #expect(monitor.blocker == .microphone)
 
         probes.microphone = .granted
         monitor.refresh()
         #expect(monitor.isRecordingAllowed)  // system audio unknown does not block
-        #expect(monitor.blockers.isEmpty)
-        #expect(!monitor.isOnboardingSatisfied)
+        #expect(monitor.blocker == nil)
 
         monitor.recordSystemAudioOutcome(.denied)
         #expect(!monitor.isRecordingAllowed)
-        #expect(monitor.blockers == [.systemAudio])
-
-        probes.accessibilityTrusted = true
-        monitor.refresh()
-        #expect(monitor.isOnboardingSatisfied)
+        #expect(monitor.blocker == .systemAudio)
     }
 
     @Test("Calendar maps from the probe, prompts only when undetermined, and never blocks recording or onboarding")
@@ -142,7 +141,6 @@ struct PermissionMonitorTests {
         let monitor = PermissionMonitor(probes: probes, systemAudioProbe: nil, defaults: makeDefaults())
         #expect(monitor.calendar == .notDetermined)
         #expect(monitor.isRecordingAllowed)
-        #expect(monitor.isOnboardingSatisfied)
 
         await monitor.requestCalendar()
         #expect(monitor.calendar == .granted)

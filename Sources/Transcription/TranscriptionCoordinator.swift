@@ -139,6 +139,13 @@ final class TranscriptionCoordinator {
         enqueue(lastFailed)
     }
 
+    /// Hides the failure (a kept job file still resumes at the next launch).
+    func dismissError() {
+        guard !state.isTranscribing else { return }
+        lastFailed = nil
+        apply(.reset)
+    }
+
     /// Cancel the current transcription and everything queued. The server job
     /// is deleted too (it stops the processing there).
     func cancel() {
@@ -187,9 +194,9 @@ final class TranscriptionCoordinator {
 
             Log.transcription.info("Job completed, downloading result…")
             let data = try await client.downloadResult(jobId: jobId)
-            _ = try Transcript.decode(data)  // never overwrite a good transcript with garbage
-            try data.write(to: files.transcriptJSON, options: .atomic)
-            try TranscriptFiles.writeText(for: audioURL)
+            try await TranscriptFiles.save(data, for: audioURL)
+            // cancel() during the save already reset the state and removed the job: don't report it saved.
+            guard !Task.isCancelled else { return }
             try? FileManager.default.removeItem(at: files.pendingJob)
             Log.transcription.info(
                 "Transcription saved to: \(files.transcriptText.lastPathComponent, privacy: .public)")

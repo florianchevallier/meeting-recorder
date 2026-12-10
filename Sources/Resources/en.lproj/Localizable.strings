@@ -1,19 +1,12 @@
-// Meeting Recorder - English Localization
+// Meety - English Localization
 
 // MARK: - App Info
-"app.name" = "Meety";
-"app.subtitle" = "Meeting recorder";
 
 // MARK: - Status Bar Menu
 "status.ready" = "Ready to record";
-"status.recording" = "Recording in progress...";
+"status.recording" = "Recording in progress";
 "status.teams_detected" = "Teams meeting detected";
-"status.teams_active" = "Teams meeting active";
-"status.idle" = "IDLE";
-"status.finishing" = "Finalizing recording...";
-"status.recording_short" = "REC";
-"status.teams_short" = "TEAMS";
-"status.finishing_short" = "FINISH";
+"status.finishing" = "Finalizing recording…";
 
 // MARK: - Recording Controls
 "record.start" = "Start Recording";
@@ -31,19 +24,17 @@
 "teams.meeting_active" = "Teams meeting active";
 
 // MARK: - Audio Sources
-"audio.microphone" = "Microphone";
-"audio.system" = "System";
 
 // MARK: - Permissions
 "permission.microphone.title" = "Microphone";
-"permission.microphone.description" = "This app needs access to the microphone to record your meetings";
+"permission.microphone.description" = "To record your voice.";
 "permission.accessibility.title" = "Accessibility";
-"permission.accessibility.description" = "This app uses accessibility features to detect Teams meetings automatically";
+"permission.accessibility.description" = "To detect Teams meetings and start recording.";
 "permission.system_audio.title" = "System Audio Recording";
-"permission.system_audio.description" = "Captures the audio played by other apps (Teams, Zoom…). macOS asks the first time a recording starts.";
+"permission.system_audio.description" = "To record the other participants. macOS asks the first time you record.";
 "permission.system_audio.verify" = "Verify";
-"permission.status.unknown_until_first_use" = "Checked on first recording";
-"error.output_folder_not_writable" = "The Documents folder is not writable.";
+"permission.status.unknown_until_first_use" = "Not Verified";
+"error.output_folder_not_writable" = "Can't write to the recordings folder";
 "menu.error.open_privacy_settings" = "Open Privacy Settings";
 "menu.error.open_folder" = "Open Folder";
 "status.starting" = "Starting…";
@@ -52,37 +43,36 @@
 "settings.transcription.api.invalid" = "Enter a full URL starting with http:// or https://";
 
 // MARK: - Permission Status
-"permission.status.not_determined" = "Not Determined";
+"permission.status.not_determined" = "Not Set Up";
 "permission.status.authorized" = "Authorized";
 "permission.status.denied" = "Denied";
 
 // MARK: - Error Messages
-"error.microphone_permission" = "Microphone permission missing. Please allow it in System Preferences.";
-"error.accessibility_permission" = "Accessibility access is required to automatically detect Teams meetings. Please allow access in System Preferences.";
+"error.microphone_permission" = "Microphone permission missing. Allow it in System Settings.";
+"error.accessibility_permission" = "Accessibility access is required to automatically detect Teams meetings. Allow it in System Settings.";
 "error.recording_failed" = "Recording failed: %@";
 "error.recovery_attempt" = "Reconnecting audio (%d/%d)…";
 "error.critical_recording" = "Critical recording error: %@";
-"error.system_audio_permission" = "System Audio Recording permission is required to capture meeting audio. Please allow it in System Settings › Privacy & Security › Screen & System Audio Recording.";
+"error.system_audio_permission" = "System Audio Recording permission is required to capture meeting audio. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording.";
 "error.capture.core_audio" = "Audio system error %@ during %@";
-"error.capture.tap_unavailable" = "System audio capture is unavailable on this Mac.";
-"error.capture.no_output_device" = "No audio output device found.";
-"error.capture.no_input_device" = "No microphone found.";
+"error.capture.tap_unavailable" = "System audio capture is unavailable on this Mac";
+"error.capture.no_output_device" = "No audio output device found";
+"error.capture.no_input_device" = "No microphone found";
 "error.capture.writer" = "Could not write the recording file: %@";
-"error.capture.disk_full" = "The disk is full.";
-"error.capture.documents_unavailable" = "The Documents folder is not available.";
-"error.capture.already_recording" = "A recording is already in progress.";
-"error.capture.not_recording" = "No recording in progress.";
-"error.capture.stalled" = "The audio stream stopped delivering samples.";
-"error.capture.finalization_timeout" = "Finalizing the recording took too long.";
+"error.capture.disk_full" = "The disk is full";
+"error.capture.recordings_unavailable" = "The recordings folder isn't available";
+"error.capture.already_recording" = "A recording is already in progress";
+"error.capture.not_recording" = "No recording in progress";
+"error.capture.stalled" = "The audio stream stopped delivering samples";
+"error.capture.finalization_timeout" = "Finalizing the recording took too long";
 
 // MARK: - Onboarding
-"onboarding.title" = "Permissions Setup";
-"onboarding.welcome" = "Welcome to Meeting Recorder";
-"onboarding.description" = "Record your meetings automatically with system audio and your microphone";
-"onboarding.button.start" = "Start Using";
-"onboarding.button.request_all" = "Request All Permissions";
-"onboarding.button.skip" = "Skip (Configure Later)";
-"onboarding.button.open_preferences" = "Open Preferences";
+"onboarding.title" = "Permissions";
+"onboarding.welcome" = "Welcome to Meety";
+"onboarding.description" = "Meety records and transcribes your Teams meetings, with no bot in the call.";
+"onboarding.button.start" = "Get Started";
+"onboarding.button.skip" = "Set Up Later";
+"onboarding.button.open_preferences" = "Open System Settings…";
 "onboarding.button.authorize" = "Authorize";
 
 // MARK: - Log Messages
@@ -98,60 +88,49 @@
 "settings.tab.transcription" = "Transcription";
 "settings.tab.permissions" = "Permissions";
 
-"settings.general.header.title" = "General preferences";
-"settings.general.header.subtitle" = "Control Meety's core automations";
-"settings.general.auto_recording.title" = "Auto-record Teams recordings";
-"settings.general.auto_recording.subtitle" = "Start automatically whenever a Teams meeting is detected";
-"settings.general.auto_join.title" = "Join meetings automatically";
-"settings.general.auto_join.subtitle" = "Opens the calendar event's meeting link when it starts";
+"settings.general.auto_recording.title" = "Record Teams meetings automatically";
+"settings.general.auto_recording.subtitle" = "Starts when a Teams meeting window is open with the microphone on";
+"settings.general.auto_join.title" = "Open the meeting link on time";
 "settings.general.transcription.title" = "Auto-transcription";
-"settings.general.transcription.subtitle" = "Send recordings to Whisper to generate transcripts";
-"settings.general.quit.title" = "Quit Meety";
-"settings.general.quit.subtitle" = "Close the app immediately";
+"settings.general.transcription.subtitle" = "Sends the audio to the transcription server after each meeting; the server deletes it once transcribed";
 
-"settings.transcription.header.title" = "Whisper configuration";
-"settings.transcription.header.subtitle" = "Transcription service settings";
 "settings.transcription.api.title" = "API URL";
 "settings.transcription.api.placeholder" = "https://your-api.com/api";
-"settings.transcription.api.help" = "Address of your Whisper server including /api";
+"settings.transcription.api.help" = "Address of your Whisper server, including /api. The API key is sent in the X-API-Key header when the server requires one, and stored in the keychain.";
 "settings.transcription.model.title" = "Recognition model";
 "settings.transcription.model.help" = "Larger models provide better accuracy";
 "settings.transcription.language.title" = "Language";
 "settings.transcription.language.help" = "Choose the primary language of your meetings";
 "settings.transcription.speakers.title" = "Maximum number of speakers";
 "settings.transcription.speakers.help" = "Upper bound for diarization when the recording has no calendar event (otherwise the invitees count)";
-"settings.transcription.speakers.count" = "%d speaker%@";
-"settings.transcription.compute.title" = "Hardware optimization";
-"settings.transcription.compute.help" = "Pick the mode that fits your machine";
+"settings.transcription.speakers.count.one" = "%d speaker";
+"settings.transcription.speakers.count.other" = "%d speakers";
 "settings.transcription.reset" = "Reset";
 
-"settings.permissions.header.title" = "System permissions";
-"settings.permissions.header.subtitle" = "Make sure every required permission is granted";
-"settings.window.title" = "Meety - Settings";
-"menu.transcription.running" = "Transcribing...";
+"menu.transcription.running" = "Transcribing…";
 "menu.transcription.error" = "Transcription error";
-"transcription.progress.preparing" = "⏳ Preparing transcription...";
-"transcription.progress.converting" = "🔄 Converting...";
-"transcription.progress.uploading" = "📤 Uploading to API...";
-"transcription.progress.waking" = "⏳ Waking up the server…";
-"transcription.progress.started" = "🎤 Transcription started...";
-"transcription.progress.pending" = "⏳ Pending...";
-"transcription.progress.running" = "🔄 Transcribing...";
-"transcription.progress.completed" = "✅ Transcription completed";
-"transcription.progress.failed" = "❌ Transcription failed";
-"transcription.progress.saved" = "✅ Transcription saved";
+"transcription.progress.preparing" = "Preparing transcription…";
+"transcription.progress.converting" = "Converting…";
+"transcription.progress.uploading" = "Uploading to the server…";
+"transcription.progress.waking" = "Waking up the server…";
+"transcription.progress.started" = "Transcription started";
+"transcription.progress.pending" = "Waiting";
+"transcription.progress.running" = "Transcribing…";
+"transcription.progress.completed" = "Transcription completed";
+"transcription.progress.failed" = "Transcription failed";
+"transcription.progress.saved" = "Transcription saved";
 "transcription.error.job_failed" = "Transcription failed";
 "transcription.error.timeout_status" = "Timeout while checking status";
 "transcription.error.too_long" = "Transcription is taking too long";
 "transcription.error.no_file" = "No audio file generated";
-"transcription.error.prefixed" = "❌ Error: %@";
+"transcription.error.prefixed" = "Error: %@";
 "api.error.invalid_url" = "Invalid API URL";
 "api.error.invalid_response" = "Invalid API response";
 "api.error.invalid_data" = "Invalid data received";
 "api.error.job_not_found" = "Transcription job not found";
 "api.error.job_not_completed" = "Transcription not completed yet";
 "api.error.result_not_found" = "Transcription result not found";
-"api.error.missing_base_url" = "Please configure the transcription API URL in settings";
+"api.error.missing_base_url" = "Configure the transcription API URL in Settings";
 "api.error.bad_request" = "Invalid request: %@";
 "api.error.server_error" = "Server error: %@";
 "api.error.unexpected_status" = "Unexpected HTTP status: %d";
@@ -159,11 +138,11 @@
 
 /* Calendar */
 "permission.calendar.title" = "Calendar";
-"permission.calendar.description" = "Shows today's meetings, names recordings after the event and keeps its participants next to the file";
+"permission.calendar.description" = "To show today's meetings and name recordings after the event.";
 "calendar.section.title" = "Today";
 "calendar.past.title" = "Earlier";
 "calendar.connect" = "Connect your calendar";
-"calendar.empty" = "No more meetings today";
+"calendar.empty" = "No meetings today";
 "calendar.in_progress" = "Now";
 "calendar.untitled" = "Untitled event";
 "calendar.join" = "Join meeting";
@@ -175,8 +154,6 @@
 "calendar.participants" = "%d participants";
 "calendar.reminder.body" = "Starts at %@";
 "settings.tab.calendar" = "Calendar";
-"settings.calendar.header.title" = "Calendar";
-"settings.calendar.header.subtitle" = "Meetings from the accounts added to the Calendar app";
 "settings.calendar.enabled.title" = "Use the calendar";
 "settings.calendar.enabled.subtitle" = "Agenda in the menu, event-named recordings, participants saved for transcription";
 "settings.calendar.reminders.title" = "Meeting reminders";
@@ -184,7 +161,7 @@
 "settings.calendar.lead.title" = "Remind me";
 "settings.calendar.lead.minutes" = "%d min before";
 "settings.calendar.picker.title" = "Calendars";
-"settings.calendar.picker.help" = "Only meetings from checked calendars appear in the menu, name recordings and trigger reminders. Calendars added later stay unchecked once you have made a choice.";
+"settings.calendar.picker.help" = "Only checked calendars feed the menu, file names and reminders.";
 "settings.calendar.picker.other_account" = "Other";
 
 /* Transcription 2026 */
@@ -198,18 +175,14 @@
 "calendar.edit_speakers" = "Name the speakers";
 "menu.transcription.cancel" = "Cancel";
 "menu.transcription.retry" = "Retry";
-"menu.transcription.queued" = "%d more waiting";
 "settings.transcription.api_key.title" = "API key";
 "settings.transcription.api_key.placeholder" = "Optional";
-"settings.transcription.api_key.help" = "Sent in the X-API-Key header when the server requires one. Stored in the keychain.";
 "settings.transcription.glossary.title" = "Vocabulary";
 "settings.transcription.glossary.placeholder" = "Product names, acronyms, jargon…";
-"settings.transcription.glossary.help" = "Added to the meeting title and participant names to help spell them right";
+"settings.transcription.glossary.help" = "Helps spell names and acronyms right. Shared with the meeting title, the participants and the packs.";
 "speakers.window.title" = "Speakers";
-"speakers.help" = "Name each voice; the transcript is updated right away. Names guessed from the microphone and the calendar are pre-filled.";
+"speakers.help" = "Name each speaker. Names found from the microphone and the calendar are already filled in.";
 "speakers.name_placeholder" = "Name";
-"speakers.participants" = "Participants";
-"speakers.save" = "Save";
 "speakers.cancel" = "Cancel";
 "speakers.unavailable" = "No transcript to edit for this recording.";
 
@@ -220,14 +193,14 @@
 "live.copy" = "Copy";
 "live.status.idle" = "Not recording";
 "live.status.preparing" = "Preparing the on-device model…";
-"live.status.running" = "Live · on-device";
+"live.status.running" = "Live";
 "live.placeholder.idle" = "The transcript appears here while you record.";
-"live.placeholder.listening" = "Listening… words appear about half a second after they are spoken.";
-"live.error.unsupported_language" = "Live transcription isn't available for “%@” on this Mac.";
+"live.placeholder.listening" = "Listening…";
+"live.error.unsupported_language" = "Live transcription isn't available in %@ on this Mac.";
 "live.error.unavailable" = "Live transcription unavailable: %@";
-"action.live_transcript" = "Transcript";
+"action.live_transcript" = "Live transcript";
 "settings.general.live.title" = "Live transcription";
-"settings.general.live.subtitle" = "Show what's said while recording, on-device (Me / Them), and save it next to the recording";
+"settings.general.live.subtitle" = "While recording, on your Mac";
 "calendar.open_live_transcript" = "Open the live transcript";
 "live.jump_to_latest" = "Back to live";
 "live.copy.all" = "Copy everything";
@@ -237,11 +210,11 @@
 "settings.transcription.server.title" = "Transcription server";
 "settings.transcription.server.key_set" = "API key saved";
 "settings.transcription.server.no_key" = "No API key";
-"settings.transcription.server.edit" = "Edit";
+"settings.transcription.server.edit" = "Edit…";
 "settings.transcription.server.done" = "Done";
 "settings.transcription.advanced.title" = "Advanced options";
 "settings.transcription.packs.title" = "Vocabulary packs";
-"settings.transcription.packs.help" = "Added after your own vocabulary. Hover a pack to see its words; right-click one of yours to edit it.";
+"settings.transcription.packs.help" = "Added after your own vocabulary.";
 "vocabulary.pack.development" = "Development";
 "vocabulary.pack.devops" = "Cloud & DevOps";
 "vocabulary.pack.agile" = "Agile & project";
@@ -250,7 +223,7 @@
 "vocabulary.pack.business" = "Pre-sales & business";
 "settings.calendar.picker.select_all" = "Check all";
 "settings.calendar.picker.deselect_all" = "Uncheck all";
-"settings.transcription.packs.new" = "New pack";
+"settings.transcription.packs.new" = "New Pack…";
 "settings.transcription.packs.edit" = "Edit…";
 "settings.transcription.packs.delete" = "Delete";
 "settings.transcription.pack_editor.title_new" = "New vocabulary pack";
@@ -265,23 +238,20 @@
 
 /* Library */
 "action.library" = "Library";
-"library.window.title" = "Recordings";
+"library.window.title" = "Library";
 "library.search.prompt" = "Title, participant, spoken word…";
 "library.empty" = "No recordings yet";
-"library.no_results" = "No results";
 "library.no_selection" = "Select a recording";
 "library.tab.transcript" = "Transcript";
-"library.tab.live" = "Live";
+"library.tab.live" = "During the meeting";
 "library.tab.participants" = "Participants";
 "library.rename" = "Rename";
-"library.rename.title" = "Rename the meeting";
-"library.rename.message" = "The title and every file of the recording are renamed.";
 "library.rename.placeholder" = "Title";
 "library.cancel" = "Cancel";
 "library.link_event" = "Link to a calendar meeting";
 "library.link_event.none" = "No calendar meeting that day";
 "library.participants.empty" = "No known participants. Link the recording to a calendar meeting.";
-"library.participants.hint" = "Participants tell the transcription how many voices to expect and which names to spell. Transcribe again after a change.";
+"library.participants.hint" = "The next transcription uses them to count and name the speakers.";
 "library.participant.remove" = "Remove from the meeting";
 "library.participant.organizer" = "Organizer";
 "library.participant.me" = "Me";
@@ -290,16 +260,157 @@
 "library.participant.pending" = "No answer";
 "library.error.name_taken" = "A recording file is already named “%@”.";
 "library.copy" = "Copy this tab";
-"library.file" = "File";
 "settings.tab.mcp" = "AI assistants";
-"settings.mcp.header.title" = "Connect an AI assistant";
-"settings.mcp.header.subtitle" = "Let Claude or any MCP client read your transcripts";
 "settings.mcp.tools.title" = "What the assistant can do";
-"settings.mcp.tools.body" = "List and search your recordings, read a transcript, and follow the meeting being recorded (10 to 30 seconds behind). Meety only lets it read: nothing is changed. The transcripts it reads are sent to the provider of that assistant.";
+"settings.mcp.tools.body" = "List and search your recordings, read a transcript or the notes, write the meeting notes (summary, decisions, actions), follow the meeting being recorded (10 to 30 seconds behind) and transcribe any audio or video file. It writes only two things: a recording's notes, and the transcript (.txt and .transcript.json) of a file it transcribes, next to that file.";
 "settings.mcp.claude_code.title" = "Claude Code";
-"settings.mcp.claude_code.subtitle" = "Run this command in a terminal:";
+"settings.mcp.claude_code.subtitle" = "Run it in a terminal.";
 "settings.mcp.desktop.title" = "Claude Desktop and other clients";
-"settings.mcp.desktop.subtitle" = "Add this server to the client's MCP configuration (claude_desktop_config.json for Claude Desktop):";
+"settings.mcp.desktop.subtitle" = "Add it to the client's MCP configuration (claude_desktop_config.json for Claude Desktop).";
 "settings.mcp.note" = "The path points to this copy of Meety: if you move the app, run the command again.";
 "settings.mcp.copy" = "Copy";
 "settings.mcp.copied" = "Copied";
+
+/* Status bar popover */
+"menu.now.new_recording" = "New recording";
+"menu.now.starts_in" = "%@ in %d min";
+"menu.now.join" = "Join";
+"menu.quit.confirm.title" = "Quit Meety while recording?";
+"menu.quit.confirm.message" = "The recording stops and is saved.";
+"menu.blocked.microphone" = "Microphone access denied";
+"menu.blocked.system_audio" = "System audio access denied";
+"menu.transcription.percent" = "%@ · %d%%";
+
+/* Live transcript */
+"live.status.running.help" = "Live transcription runs on this Mac";
+"live.status.unavailable" = "Unavailable";
+"live.copied" = "Copied";
+"live.copy.markdown" = "Copy as Markdown";
+"live.copy.help" = "Copy the transcript (⌘⇧C: the last %d minutes)";
+"live.open_settings" = "Settings…";
+
+/* Library */
+"library.today" = "Today";
+"library.yesterday" = "Yesterday";
+"library.loading" = "Loading recordings…";
+"library.empty.help" = "Each meeting you record shows up here once it ends, with its transcript.";
+"library.not_transcribed" = "not transcribed";
+"library.more" = "More";
+"library.play" = "Play";
+"library.pause" = "Pause";
+"library.position" = "Playback position";
+"library.speed" = "Playback speed";
+"library.play_from_here" = "Play from here";
+"library.match.previous" = "Previous match";
+"library.match.next" = "Next match";
+"library.rename.hint" = "Double-click to rename";
+"library.participant.remove.confirm" = "Remove %@ from the meeting?";
+"speakers.play_sample" = "Listen to a sample";
+"library.copy_transcript" = "Copy transcript";
+"library.match.count" = "Match %d of %d";
+
+/* Settings & onboarding */
+"settings.general.section.recording" = "Recording";
+"settings.general.section.transcription" = "Transcription";
+"settings.general.login.title" = "Open at login";
+"settings.general.login.subtitle" = "Meety starts in the menu bar when you log in";
+"settings.general.login.pending" = "Waiting for your approval in System Settings.";
+"settings.general.login.error" = "Couldn't change the login item: %@";
+"settings.transcription.server.not_set" = "Not set";
+"settings.transcription.server.test" = "Test Connection";
+"settings.transcription.server.test_ok" = "Server reachable";
+"settings.transcription.server.test_waking" = "The server is waking up (about 3 minutes)";
+"settings.transcription.server.test_failed" = "Unreachable: %@";
+"permission.system_audio.beep" = "Verify plays a short beep to check that Meety hears your Mac's sound.";
+"permission.system_audio.listening" = "Listening…";
+"permission.system_audio.denied_help" = "In Privacy & Security › Screen & System Audio Recording, turn on Meety under System Audio Recording Only, then click Verify.";
+"settings.permissions.calendar_link" = "Calendar settings";
+"settings.calendar.permission.title" = "Meety can't see your calendar";
+"onboarding.button.continue" = "Continue";
+"onboarding.permissions.subtitle" = "Meety only asks for what it uses. You can change this later in Settings.";
+"onboarding.section.required" = "Required";
+"onboarding.section.recommended" = "Recommended";
+"onboarding.ready.title" = "Meety is ready";
+"onboarding.ready.body" = "Meety lives in the menu bar, at the top right of the screen. Click its icon to record, see today's meetings or open Settings.";
+"action.cancel" = "Cancel";
+"settings.tab.permissions.blocked" = "Permissions – action required";
+
+/* Settings & onboarding: visual review */
+"onboarding.step" = "Step %d of %d";
+"onboarding.button.back" = "Back";
+"settings.calendar.lead.on_time" = "At start time";
+"settings.transcription.prompt_count" = "Prompt: %d/%d characters";
+"settings.mcp.privacy" = "The transcripts it reads are sent to the assistant's provider.";
+
+/* Live panel */
+"live.status.preparing.short" = "Preparing";
+"live.change_language" = "Change Language…";
+"live.placeholder.listening.caption" = "Text appears half a second after it's spoken.";
+
+/* Status bar popover & menu bar icon */
+"menu.now.no_meeting" = "No meeting in progress";
+"menu.now.click_to_record" = "Click to record";
+"menu.now.recording_elapsed" = "Recording · %@";
+"menu.now.reconnecting_elapsed" = "Reconnecting audio · %@";
+"menu.blocked.microphone.allow" = "Allow Microphone…";
+"menu.transcription.failed" = "Couldn't transcribe “%@”";
+"menu.transcription.queued.one" = "1 more queued";
+"menu.transcription.queued.other" = "%d more queued";
+"menu.banner.dismiss" = "Dismiss";
+"calendar.empty.other" = "No other meetings today";
+"calendar.connect.reason" = "To name each recording after its meeting.";
+"transcription.step.loading_model" = "Loading the model…";
+"transcription.step.preparing_audio" = "Preparing the audio…";
+"transcription.step.transcribing" = "Transcribing the audio…";
+"transcription.step.aligning" = "Aligning words with the audio…";
+"transcription.step.speakers" = "Identifying speakers…";
+"transcription.step.saving" = "Saving the result…";
+
+/* Library */
+"library.scope.all" = "All recordings";
+"library.scope.pinned" = "Pinned";
+"library.scope.this_week" = "This week";
+"library.scope.to_process" = "To review";
+"library.scope.to_process.help" = "Not transcribed yet, or speakers left unnamed";
+"library.section.clients" = "Clients";
+"library.section.series" = "Series";
+"library.scope.empty" = "No recordings here";
+"library.pin" = "Pin";
+"library.unpin" = "Unpin";
+"library.client.action" = "File under client…";
+"library.client.help" = "Leave empty to use the client guessed from the participants' emails.";
+"library.client.placeholder" = "Client name";
+"library.client.save" = "File";
+"library.recording_at" = "Recording at %@";
+"library.participants.count.one" = "%d participant";
+"library.participants.count.other" = "%d participants";
+"speakers.done" = "Done";
+"speakers.sample" = "“%@”";
+"library.open_recording" = "Open in Library";
+
+/* Live terms */
+"settings.general.mention.title" = "Alert me when someone says my name";
+"settings.general.mention.subtitle" = "During live transcription: a notification, and the line highlighted in the transcript";
+"settings.general.mention.nicknames" = "Other names";
+"settings.general.mention.nicknames.prompt" = "Nicknames, separated by commas";
+"live.mention.title" = "Someone said your name";
+"live.mention.accessibility" = "Mentions you";
+"live.mention.body" = "“%1$@” at %2$@";
+
+/* Library notes */
+"library.tab.notes" = "Notes";
+"library.notes.edit" = "Edit";
+"library.notes.done" = "Done";
+"library.notes.empty" = "No notes yet";
+"library.notes.empty.help" = "An AI assistant connected to Meety can write the summary, decisions and actions of this meeting from its transcript. You can also write them yourself, in Markdown: \"- [ ]\" makes an action to tick.";
+"library.notes.write" = "Write notes";
+"library.notes.assistant" = "Set up an AI assistant…";
+"library.scope.open_actions" = "Open actions";
+"calendar.last_time" = "Last time: %@";
+"calendar.last_time.actions.one" = "%d open action";
+"calendar.last_time.actions.other" = "%d open actions";
+"library.notes.discard" = "Discard your changes to the notes?";
+"library.notes.discard.confirm" = "Discard";
+"library.notes.changed" = "These notes were changed elsewhere";
+"library.notes.changed.help" = "An AI assistant or another window saved them since you started editing. Replace them with your version?";
+"library.notes.replace" = "Replace";

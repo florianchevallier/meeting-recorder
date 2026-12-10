@@ -47,7 +47,7 @@ enum MCPTranscriber {
             return (
                 WhisperAPIClient(
                     baseURL: settings.apiBaseURL,
-                    apiKey: KeychainStore.string(for: KeychainStore.transcriptionAPIKeyAccount)),
+                    apiKey: KeychainStore.uncachedString(for: KeychainStore.transcriptionAPIKeyAccount)),
                 TranscriptionRequest(
                     model: settings.whisperModel, language: settings.language, computeType: settings.computeType,
                     minSpeakers: hints.minSpeakers, maxSpeakers: hints.maxSpeakers, initialPrompt: hints.initialPrompt)
@@ -80,15 +80,20 @@ enum MCPTranscriber {
             var status = JobStatus.pending
             for _ in 0..<Constants.Transcription.maxPollingAttempts where status != .completed {
                 try await Task.sleep(for: .seconds(Constants.Transcription.pollingInterval))
-                status = try await client.getJobStatus(jobId: jobId).job.status
+                do {
+                    status = try await client.getJobStatus(jobId: jobId).job.status
+                } catch
+                    where WhisperAPIClient.isAsleep(error)
+                    || (error as? URLError).map({ $0.code != .cancelled }) == true
+                {
+                    continue  // same as the app: Wi-Fi blip or server waking up, keep polling
+                }
                 if status == .failed { throw TranscriptionFailure.jobFailed }
             }
             guard status == .completed else { throw TranscriptionFailure.tooLong }
 
             let data = try await client.downloadResult(jobId: jobId)
-            _ = try Transcript.decode(data)  // never save garbage
-            try data.write(to: files.transcriptJSON, options: .atomic)
-            try TranscriptFiles.writeText(for: files.audio)
+            try await TranscriptFiles.save(data, for: files.audio)
             try? FileManager.default.removeItem(at: files.pendingJob)
             try? await client.deleteJob(jobId: jobId)
             let text = try String(contentsOf: files.transcriptText, encoding: .utf8)

@@ -12,7 +12,7 @@ enum RecordingsMigration {
     /// Sidecar suffixes, longest first, so `x.partial.m4a` groups with `x.m4a`.
     private static let suffixes = [
         ".transcription-job.json", ".transcript.json", ".activity.json", ".speakers.json",
-        ".meeting.json", ".partial.m4a", ".live.md", ".txt",
+        ".meeting.json", ".library.json", ".partial.m4a", ".notes.md", ".live.md", ".txt",
     ]
 
     static func migrate(from source: URL, to destination: URL, now: Date = Date()) {

@@ -37,6 +37,11 @@ enum CalendarFixtures {
             organizer: organizer, attendees: attendees, meetingURL: meetingURL)
     }
 
+    /// `recording(_:_:)` as `CalendarMonitor` hands it to the agenda (no sidecar).
+    static func agendaRecording(_ hour: Int, _ minute: Int, title: String? = nil) -> AgendaRecording {
+        AgendaRecording(url: recording(hour, minute, title: title), start: date(hour, minute))
+    }
+
     static func recording(_ hour: Int, _ minute: Int, second: Int = 0, title: String? = nil) -> URL {
         let name = FileSystemUtilities.createTimestampedFilename(
             prefix: "meeting", extension: "m4a",

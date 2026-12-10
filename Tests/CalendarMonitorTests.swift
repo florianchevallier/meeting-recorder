@@ -15,14 +15,17 @@ struct CalendarMonitorTests {
         let permissions: PermissionMonitor
         let monitor: CalendarMonitor
 
-        init(granted: Bool, now: Date = F.date(10, 15)) {
+        init(
+            granted: Bool, now: Date = F.date(10, 15),
+            recordings: @escaping @MainActor () -> [URL] = { [F.recording(10, 1)] }
+        ) {
             let defaults = ScratchDefaults.make()
             probes.calendar = granted ? .granted : .notDetermined
             settings = SettingsStore(defaults: defaults)
             permissions = PermissionMonitor(probes: probes, systemAudioProbe: nil, defaults: defaults)
             monitor = CalendarMonitor(
                 source: source, settings: settings, permissionMonitor: permissions,
-                recordingsProvider: { [F.recording(10, 1)] }, now: { now })
+                recordingsProvider: recordings, now: { now })
         }
     }
 
@@ -49,8 +52,35 @@ struct CalendarMonitorTests {
         let harness = Harness(granted: true)
         let review = F.event("review", F.date(10), F.date(11))
         harness.source.events = [F.event("yesterday", F.date(9, day: 21), F.date(10, day: 21)), review]
+        harness.monitor.refresh()
         #expect(harness.monitor.currentEvent(at: F.date(10, 15)) == review)
         #expect(harness.monitor.events == [review])
+    }
+
+    @Test("Today's recordings reach the agenda with their sidecars checked; older ones don't")
+    func agendaRecordings() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date()
+        func recording(at date: Date) -> URL {
+            let name = FileSystemUtilities.createTimestampedFilename(prefix: "meeting", extension: "m4a", date: date)
+            let url = directory.appendingPathComponent(name)
+            FileManager.default.createFile(atPath: url.path, contents: Data())
+            return url
+        }
+        let today = recording(at: Calendar.current.startOfDay(for: now).addingTimeInterval(60))
+        _ = recording(at: now.addingTimeInterval(-3 * 24 * 3600))
+        FileManager.default.createFile(atPath: RecordingFiles(audio: today).transcriptText.path, contents: Data())
+
+        let harness = Harness(granted: false, now: now) { CalendarMonitor.recordingsOnDisk(in: directory) }
+        harness.monitor.refresh()
+        let dated = harness.monitor.agendaRecordings
+        #expect(harness.monitor.recordings.count == 2)
+        #expect(dated.map(\.url.lastPathComponent) == [today.lastPathComponent])
+        #expect(dated.first?.hasTranscript == true)
+        #expect(dated.first?.hasLiveTranscript == false)
+        #expect(dated.first?.hasTranscriptJSON == false)
     }
 
     @Test("Disabling the calendar in Settings hides everything")
@@ -58,6 +88,7 @@ struct CalendarMonitorTests {
         let harness = Harness(granted: true)
         harness.source.events = [F.event("review", F.date(10), F.date(11))]
         harness.settings.calendarEnabled = false
+        harness.monitor.refresh()
         #expect(!harness.monitor.isAvailable)
         #expect(harness.monitor.currentEvent(at: F.date(10, 15)) == nil)
     }

@@ -22,27 +22,51 @@ struct TranscriptionHints: Sendable, Equatable {
         let upperBound = event?.expectedSpeakerCount ?? maxSpeakers
         let clamped = min(max(upperBound, 1), Constants.Transcription.maxSpeakers)
 
-        var parts: [String] = []
-        if let title = event?.title, !title.isEmpty {
-            parts.append(title)
-        }
-        let names = (event?.expectedParticipants ?? []).compactMap(\.name).filter { !$0.isEmpty }
-        if !names.isEmpty {
-            parts.append(names.joined(separator: ", "))
-        }
-        if !glossary.isEmpty {
-            parts.append(glossary)
-        }
-        if !packTerms.isEmpty {
-            parts.append(packTerms.joined(separator: ", "))
-        }
-        let prompt = sanitizedPrompt(parts.map { sanitized($0) }.filter { !$0.isEmpty }.joined(separator: ". "))
+        let names = (event?.expectedParticipants ?? []).compactMap(\.name)
+        let prompt = sanitizedPrompt(
+            uncutPrompt(title: event?.title, names: names, glossary: glossary, packTerms: packTerms))
 
         return TranscriptionHints(
             minSpeakers: event?.expectedSpeakerCount == nil ? nil : 1,
             maxSpeakers: clamped,
             initialPrompt: prompt.isEmpty ? nil : prompt
         )
+    }
+
+    /// Title, names, glossary and pack terms, sanitized, before the `maxPromptLength` cut
+    /// (Settings shows its length against the limit).
+    static func uncutPrompt(
+        title: String? = nil, names: [String] = [], glossary: String, packTerms: [String]
+    ) -> String {
+        [
+            title ?? "", names.filter { !$0.isEmpty }.joined(separator: ", "), glossary,
+            packTerms.joined(separator: ", "),
+        ]
+        .map { sanitized($0) }
+        .filter { !$0.isEmpty }
+        .joined(separator: ". ")
+    }
+
+    /// Words the live transcript should spell right (`LiveTermCorrector`): each word of the other
+    /// participants' names (`personName`; the user's own is left out, a respelling must never
+    /// produce it), the title's capitalized words, glossary entries (comma, semicolon or line
+    /// separated) and pack terms, without duplicates.
+    static func terms(event: CalendarEvent?, glossary: String, packTerms: [String]) -> [String] {
+        let isSeparator: (Character) -> Bool = { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "'" }
+        let names = (event?.expectedParticipants ?? []).filter { !$0.isCurrentUser }.compactMap(\.name)
+            .flatMap { personName($0).split(whereSeparator: isSeparator) }
+        let title = (event?.title ?? "").split(whereSeparator: isSeparator).filter { $0.first?.isUppercase == true }
+        let entries = glossary.split(whereSeparator: { ",;\n".contains($0) })
+        var seen = Set<String>()
+        return (names.map(String.init) + title.map(String.init) + entries.map(String.init) + packTerms)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    }
+
+    /// A directory name without its "(Company)" parts and commas: "Dupont, Jean (Acme)" → "Dupont Jean".
+    static func personName(_ name: String) -> String {
+        name.replacing(/\([^)]*\)/, with: " ").replacingOccurrences(of: ",", with: " ")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// Drops control characters and the characters a shell would interpret

@@ -38,9 +38,12 @@ struct L10nParityTests {
     func referencedKeysExist() throws {
         let testFile = URL(fileURLWithPath: #filePath)
         let repoRoot = testFile.deletingLastPathComponent().deletingLastPathComponent()
-        let source = try ["Sources/Utils/Localization.swift", "Sources/Library/LibraryStrings.swift"]
-            .map { try String(contentsOf: repoRoot.appendingPathComponent($0), encoding: .utf8) }
-            .joined(separator: "\n")
+        let source = try [
+            "Sources/Utils/Localization.swift", "Sources/Library/LibraryStrings.swift",
+            "Sources/Settings/SettingsStrings.swift", "Sources/StatusBar/StatusBarStrings.swift",
+        ]
+        .map { try String(contentsOf: repoRoot.appendingPathComponent($0), encoding: .utf8) }
+        .joined(separator: "\n")
         let regex = try NSRegularExpression(pattern: #""([a-z0-9_.]+)"\.localized|L10n\.string\("([a-z0-9_.]+)""#)
         let range = NSRange(source.startIndex..., in: source)
         var referenced = Set<String>()
@@ -59,5 +62,7 @@ struct L10nParityTests {
     func formatSubstitution() {
         #expect(L10n.errorRecordingFailed("boom") == "Recording failed: boom")
         #expect(L10n.errorRecoveryAttempt(2, 3) == "Reconnecting audio (2/3)…")
+        #expect(L10n.settingsTranscriptionSpeakersCount(1) == "1 speaker")
+        #expect(L10n.settingsTranscriptionSpeakersCount(3) == "3 speakers")
     }
 }

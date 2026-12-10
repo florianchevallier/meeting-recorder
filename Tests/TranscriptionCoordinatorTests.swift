@@ -17,6 +17,26 @@ struct TranscriptionCoordinatorTests {
         """
     }
 
+    @Test("Dismissing a failure resets the state, never a transcription in progress")
+    func dismissError() {
+        let coordinator = TranscriptionCoordinator(
+            settings: SettingsStore(defaults: ScratchDefaults.make()), apiKey: { nil }, clock: InstantClock())
+        coordinator.notifyNoFileGenerated()
+        #expect(coordinator.state.error != nil)
+        coordinator.dismissError()
+        #expect(coordinator.state == TranscriptionState())
+
+        coordinator.preIndicate()
+        coordinator.dismissError()
+        #expect(coordinator.state.isTranscribing)
+    }
+
+    @Test("Faster polling keeps the 30 min budget before tooLong")
+    func pollingBudget() {
+        let budget = Double(Constants.Transcription.maxPollingAttempts) * Constants.Transcription.pollingInterval
+        #expect(budget == 30 * 60)
+    }
+
     /// Runs one transcription to its end and returns the coordinator and the recording.
     private func run(_ server: StubServer) async throws -> (TranscriptionCoordinator, RecordingFiles) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

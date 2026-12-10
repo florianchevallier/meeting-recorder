@@ -22,11 +22,12 @@ enum TranscriptFiles {
         }
     }
 
-    static func load(for audioURL: URL) throws -> Document {
+    /// `transcript`: already decoded by the caller, so `.transcript.json` isn't read again.
+    static func load(for audioURL: URL, transcript: Transcript? = nil) throws -> Document {
         let files = RecordingFiles(audio: audioURL)
         return Document(
             files: files,
-            transcript: try Transcript.decode(Data(contentsOf: files.transcriptJSON)),
+            transcript: try transcript ?? Transcript.decode(Data(contentsOf: files.transcriptJSON)),
             event: (try? MeetingMetadata.read(forRecording: audioURL))?.event,
             activity: try? VoiceActivity.read(from: files.voiceActivity),
             manualNames: (try? readNames(from: files.speakerNames)) ?? [:]
@@ -34,11 +35,19 @@ enum TranscriptFiles {
     }
 
     /// Renders the `.txt` from `.transcript.json` and the other sidecars.
-    static func writeText(for audioURL: URL) throws {
-        let document = try load(for: audioURL)
+    static func writeText(for audioURL: URL, transcript: Transcript? = nil) throws {
+        let document = try load(for: audioURL, transcript: transcript)
         let text = TranscriptRenderer.render(
             document.transcript, names: document.names, header: header(for: document.event), labels: labels)
         try text.write(to: document.files.transcriptText, atomically: true, encoding: .utf8)
+    }
+
+    /// Saves a downloaded server result as `.transcript.json` and renders the `.txt`, decoding the JSON
+    /// once and off the caller's actor. Invalid JSON throws before anything is written.
+    @concurrent static func save(_ data: Data, for audioURL: URL) async throws {
+        let transcript = try Transcript.decode(data)  // never overwrite a good transcript with garbage
+        try data.write(to: RecordingFiles(audio: audioURL).transcriptJSON, options: .atomic)
+        try writeText(for: audioURL, transcript: transcript)
     }
 
     /// Saves the names typed by the user, then re-renders the text.

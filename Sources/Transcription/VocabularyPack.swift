@@ -17,17 +17,6 @@ enum VocabularyPack: String, CaseIterable, Identifiable, Sendable {
         L10n.string("vocabulary.pack.\(rawValue)")
     }
 
-    var icon: String {
-        switch self {
-        case .development: "chevron.left.forwardslash.chevron.right"
-        case .devops: "cloud.fill"
-        case .agile: "arrow.triangle.2.circlepath"
-        case .data: "brain.head.profile"
-        case .design: "paintpalette.fill"
-        case .business: "briefcase.fill"
-        }
-    }
-
     var terms: [String] {
         switch self {
         case .development:

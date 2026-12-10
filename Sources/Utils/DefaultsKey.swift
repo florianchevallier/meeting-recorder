@@ -21,6 +21,10 @@ enum DefaultsKey: String, CaseIterable, Sendable {
     case transcriptionOnlyWithMeeting
     case vocabularyPacks
     case customVocabularyPacks
+    case livePanelClosedByUser
+    case liveTranscriptFontSize
+    case liveMentionAlertEnabled
+    case liveMentionNicknames
 
     // Onboarding / permissions
     case hasCompletedOnboarding = "hasCompletedOnboarding"

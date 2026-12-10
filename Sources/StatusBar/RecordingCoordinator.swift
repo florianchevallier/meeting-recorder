@@ -202,7 +202,7 @@ final class RecordingCoordinator {
         let engine = CaptureEngine()
         self.engine = engine
         subscribeToEvents(of: engine)
-        let liveSink = live?.begin(recordingURL: outputURL)
+        let liveSink = live?.begin(recordingURL: outputURL, event: sessionEvent?.event)
 
         do {
             try await engine.start(outputURL: outputURL, liveSink: liveSink)
