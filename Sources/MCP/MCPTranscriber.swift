@@ -11,8 +11,14 @@ enum MCPTranscriber {
     /// Must run on the main thread unless the file already has a transcript (settings are main-actor).
     /// `vocabulary`: terms chosen by the LLM for this file, sent before the settings' glossary.
     /// `speakers`: exact number of people speaking, if the user said so; replaces the settings' upper bound.
-    static func transcribe(path: String, vocabulary: String = "", speakers: Int? = nil) -> (String, Bool) {
-        // Trust boundary: the path comes from the LLM.
+    /// `language`: ISO 639-1 code of the speech; else the recording's (`RecordingLanguage`) or the setting.
+    static func transcribe(path: String, vocabulary: String = "", speakers: Int? = nil, language: String? = nil)
+        -> (String, Bool)
+    {
+        // Trust boundary: the language and the path come from the LLM.
+        if let language, !(2...3).contains(language.count) || !language.allSatisfy({ $0.isASCII && $0.isLowercase }) {
+            return ("`language` must be an ISO 639-1 code such as \"en\"", true)
+        }
         let expanded =
             path.hasPrefix("~/") ? FileManager.default.homeDirectoryForCurrentUser.path + path.dropFirst() : path
         var isDirectory: ObjCBool = false
@@ -49,7 +55,9 @@ enum MCPTranscriber {
                     baseURL: settings.apiBaseURL,
                     apiKey: KeychainStore.uncachedString(for: KeychainStore.transcriptionAPIKeyAccount)),
                 TranscriptionRequest(
-                    model: settings.whisperModel, language: settings.language, computeType: settings.computeType,
+                    model: settings.whisperModel,
+                    language: language ?? RecordingLanguage.resolve(for: file, fallback: settings.language),
+                    computeType: settings.computeType,
                     minSpeakers: hints.minSpeakers, maxSpeakers: hints.maxSpeakers, initialPrompt: hints.initialPrompt)
             )
         }

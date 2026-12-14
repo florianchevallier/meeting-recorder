@@ -67,4 +67,33 @@ struct LiveTranscriptionCoordinatorTests {
         #expect(file.contains("Merci gaspar") && !file.contains("Gaspard"))
         await coordinator.end()
     }
+
+    @Test("Switching the language keeps it for the recording and prepares that language")
+    func switchLanguage() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let settings = SettingsStore(defaults: ScratchDefaults.make())
+        settings.liveTranscriptionEnabled = true
+        settings.language = "fr"
+        var prepared: [String] = []
+        let coordinator = LiveTranscriptionCoordinator(
+            settings: settings,
+            prepareLocale: { code in
+                prepared.append(code)
+                throw NoModel()
+            },
+            notifyMention: { _ in })
+        let audio = folder.appendingPathComponent("meeting_x.m4a")
+        _ = coordinator.begin(recordingURL: audio, event: nil)
+        #expect(coordinator.language == "fr")
+        while coordinator.status == .preparing { await Task.yield() }
+
+        coordinator.switchLanguage(to: "en")
+        #expect(coordinator.language == "en")
+        #expect(LibraryState.read(for: audio).language == "en")
+        while coordinator.status == .preparing { await Task.yield() }
+        #expect(prepared == ["fr", "en"])
+        await coordinator.end()
+    }
 }

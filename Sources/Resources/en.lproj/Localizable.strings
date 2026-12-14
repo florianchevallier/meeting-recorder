@@ -100,7 +100,7 @@
 "settings.transcription.model.title" = "Recognition model";
 "settings.transcription.model.help" = "Larger models provide better accuracy";
 "settings.transcription.language.title" = "Language";
-"settings.transcription.language.help" = "Choose the primary language of your meetings";
+"settings.transcription.language.help" = "Used unless the meeting title is in another language. Change it during a meeting from the live transcript, or afterwards with “Transcribe again” in the Library";
 "settings.transcription.speakers.title" = "Maximum number of speakers";
 "settings.transcription.speakers.help" = "Upper bound for diarization when the recording has no calendar event (otherwise the invitees count)";
 "settings.transcription.speakers.count.one" = "%d speaker";
@@ -345,6 +345,8 @@
 /* Live panel */
 "live.status.preparing.short" = "Preparing";
 "live.change_language" = "Change Language…";
+"live.language" = "Language Spoken";
+"live.language.help" = "Language spoken in this meeting, for the live transcript and the transcription";
 "live.placeholder.listening.caption" = "Text appears half a second after it's spoken.";
 
 /* Status bar popover & menu bar icon */

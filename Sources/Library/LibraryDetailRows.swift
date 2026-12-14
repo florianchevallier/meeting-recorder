@@ -45,6 +45,34 @@ struct LibraryActions: View {
 }
 
 /// Durations of the Library ("42 min", "1 h 5 min") and titles.
+/// "Transcribe Again" in a language: the recording's own is checked; the one picked is kept for it.
+struct RetranscribeMenu: View {
+    let entry: LibraryEntry
+    let transcription: TranscriptionCoordinator
+    let save: (LibraryState) -> Void
+
+    var body: some View {
+        let current = RecordingLanguage.resolve(
+            chosen: entry.state.language, title: entry.event?.title, fallback: transcription.defaultLanguage)
+        Menu(L10n.calendarRetranscribe, systemImage: "arrow.clockwise") {
+            ForEach(RecordingLanguage.supported, id: \.self) { code in
+                Button {
+                    var state = entry.state
+                    state.language = code
+                    save(state)
+                    transcription.enqueue(entry.audio)
+                } label: {
+                    if code == current {
+                        Label(RecordingLanguage.name(code), systemImage: "checkmark")
+                    } else {
+                        Text(RecordingLanguage.name(code))
+                    }
+                }
+            }
+        }
+    }
+}
+
 enum LibraryFormat {
     /// "Thursday 10 December at 23:46", with the year only when it isn't this year.
     static func longDate(_ date: Date) -> String {

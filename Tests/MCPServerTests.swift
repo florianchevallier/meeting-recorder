@@ -220,6 +220,7 @@ struct MCPServerTests {
             #expect(try call(server, "transcribe_file", ["path": path]).1)
         }
         try Data("{}".utf8).write(to: files.transcriptJSON)
+        #expect(try call(server, "transcribe_file", ["path": audio.path, "language": "English"]).1)
         #expect(try call(server, "transcribe_file", ["path": audio.path]) == ("Bonjour", false))
     }
 

@@ -248,9 +248,7 @@ struct LibraryDetail: View {
                     onRequest: { request = $0 })
                 if canTranscribe && !isBusy && entry.transcript != nil {
                     Divider()
-                    Button(L10n.calendarRetranscribe, systemImage: "arrow.clockwise") {
-                        transcription.enqueue(entry.audio)
-                    }
+                    RetranscribeMenu(entry: entry, transcription: transcription) { save($0) }
                 }
             } label: {
                 Label(L10n.libraryMore, systemImage: "ellipsis.circle")

@@ -100,7 +100,7 @@
 "settings.transcription.model.title" = "Modèle de reconnaissance";
 "settings.transcription.model.help" = "Plus le modèle est grand, plus la transcription est précise";
 "settings.transcription.language.title" = "Langue";
-"settings.transcription.language.help" = "Choisissez la langue principale des réunions";
+"settings.transcription.language.help" = "Utilisée sauf si le titre de la réunion est dans une autre langue. Modifiable pendant la réunion depuis la transcription en direct, ou après avec « Retranscrire » dans la Bibliothèque";
 "settings.transcription.speakers.title" = "Nombre maximal d'intervenants";
 "settings.transcription.speakers.help" = "Borne haute de la diarisation quand l'enregistrement n'a pas d'événement de calendrier (sinon, le nombre d'invités)";
 "settings.transcription.speakers.count.one" = "%d intervenant";
@@ -346,6 +346,8 @@
 /* Live panel */
 "live.status.preparing.short" = "Préparation";
 "live.change_language" = "Changer de langue…";
+"live.language" = "Langue parlée";
+"live.language.help" = "Langue parlée dans cette réunion, pour la transcription en direct et la transcription";
 "live.placeholder.listening.caption" = "Le texte s'affiche une demi-seconde après la parole.";
 
 /* Status bar popover & menu bar icon */

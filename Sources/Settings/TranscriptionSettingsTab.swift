@@ -16,9 +16,6 @@ struct TranscriptionSettingsTab: View {
     @State private var serverTest = ServerTest.idle
     @State private var testTask: Task<Void, Never>?
 
-    /// Languages WhisperX and the live transcriber are used with here.
-    private static let languages = ["fr", "en", "es", "de"]
-
     init(settings: SettingsStore) {
         self.settings = settings
         self._glossaryDraft = State(initialValue: settings.transcriptionGlossary)
@@ -49,9 +46,8 @@ struct TranscriptionSettingsTab: View {
 
             Section {
                 Picker(selection: $settings.language) {
-                    ForEach(Self.languages, id: \.self) { code in
-                        Text(Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code)
-                            .tag(code)
+                    ForEach(RecordingLanguage.supported, id: \.self) { code in
+                        Text(RecordingLanguage.name(code)).tag(code)
                     }
                 } label: {
                     Text(L10n.settingsTranscriptionLanguageTitle)

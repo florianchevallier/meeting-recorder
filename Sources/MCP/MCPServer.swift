@@ -177,6 +177,13 @@ extension MCPServer {
                                 + "3 players and a game master). Without it, Meety's setting is an upper bound "
                                 + "(2 by default), so more voices get merged.",
                         ],
+                        "language": [
+                            "type": "string",
+                            "description":
+                                "Optional ISO 639-1 code of the language spoken (`en`, `fr`, `es`, `de`…). Give it "
+                                + "whenever you know it: Whisper forced to a wrong language translates the speech. "
+                                + "Without it: the language Meety kept for its recording, else Meety's setting.",
+                        ],
                     ],
                     "required": ["path"],
                 ],
@@ -228,7 +235,7 @@ extension MCPServer {
         if name == "transcribe_file" {
             let (text, isError) = MCPTranscriber.transcribe(
                 path: try arguments.string("path") ?? "", vocabulary: try arguments.string("vocabulary") ?? "",
-                speakers: try arguments.int("speakers"))
+                speakers: try arguments.int("speakers"), language: try arguments.string("language"))
             if isError { throw Failure(text: text) }
             return text
         }

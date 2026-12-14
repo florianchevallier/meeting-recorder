@@ -178,6 +178,7 @@ struct LiveTranscriptView: View {
                     .foregroundStyle(.secondary)
                     .transition(.opacity)
             }
+            LiveLanguageMenu(live: live)
             Menu {
                 Button(L10n.liveCopyAll) { copy(lastMinutes: nil) }
                 ForEach(Constants.Live.copyWindowsMinutes, id: \.self) { minutes in

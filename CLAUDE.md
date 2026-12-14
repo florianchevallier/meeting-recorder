@@ -173,6 +173,7 @@ Sources/
 │   ├── TranscriptionCoordinator.swift # @Observable queue: upload → poll → JSON → .txt, resume, cancel
 │   ├── TranscriptionState.swift   # struct + pure reducer + TranscriptionProgress (log → %)
 │   ├── TranscriptionHints.swift   # Pure: calendar → speaker range + sanitized prompt
+│   ├── RecordingLanguage.swift    # Per-recording language: picked (.library.json) > event title guess > setting
 │   ├── VocabularyPack.swift       # Ready-made jargon packs (dev, DevOps, agile, data, design, business)
 │   ├── Transcript.swift           # WhisperX JSON model (segments, words, SPEAKER_xx)
 │   ├── SpeakerLabeler.swift       # Pure: manual names > mic-dominant "me" > last 1:1 match
@@ -190,6 +191,7 @@ Sources/
 │   ├── LiveMentionDetector.swift  # Pure: user's name in "them" → alert, 20 s cooldown
 │   ├── LiveTranscriptionCoordinator.swift # @Observable: session per recording, `<rec>.live.md`
 │   ├── LiveTranscriptPanel.swift  # Floating non-activating NSPanel + SwiftUI transcript view
+│   ├── LiveLanguageMenu.swift     # Panel header: language spoken, switches the analyzers mid-recording
 │   └── LiveSegmentRow.swift       # One segment: speaker bar, turn label, volatile/final text
 ├── Library/                # "Library" window: every recording, full-text search
 │   ├── RecordingLibrary.swift     # Pure: sidecars → LibraryEntry, search + turn snippet, LibraryScope
@@ -363,7 +365,11 @@ Automatic after a recording when Settings → General → Transcription is on (o
 for recordings with a calendar event: `transcriptionOnlyWithMeeting`, decided by
 `SettingsStore.shouldAutoTranscribe`), or on demand
 from the popover (Transcribe / Transcribe again on past meetings). `TranscriptionCoordinator`
-runs one recording at a time from a queue:
+runs one recording at a time from a queue. **Language** (`RecordingLanguage`, per recording): the one picked
+in the live panel or with "Transcribe again" → language in the Library (`.library.json` `language`), else a guess
+from the event title (`NLLanguageRecognizer` over fr/en/es/de, 0.97 prior on the setting, another language needs
+≥ 0.9: without the prior "Point managers" read as English), else the setting. Forcing `fr` on an English call made
+WhisperX *translate* half of it into French, hence conservative.
 1. `TranscriptionHints` (pure) from the `.meeting.json` event: `minSpeakers = 1`,
    `maxSpeakers = invitees` (a range: `nbSpeaker` would force pyannote to find exactly that
    many voices); without an event `maxSpeakers` = the setting. `initialPrompt` = title +
@@ -410,6 +416,10 @@ shows up in a floating panel (opens at each session; `Transcript` in the popover
 segments are appended to `<rec>.live.md` as they come (crash-safe). No network, no model
 to ship: Apple's `SpeechTranscriber` (locale from the Transcription language setting,
 assets via `AssetInventory`, downloaded once by the system).
+  Language: `RecordingLanguage` from the event title at `begin`; the header's language menu (`switchLanguage`)
+  writes it to `.library.json` and restarts both analyzers (old ones cancelled, text already shown kept). The
+  feeders live for the session and count samples, so a new analyzer's times are shifted by what was fed before it;
+  audio read while it prepares is dropped.
 - **Audio**: `AudioFileWriter` hands each source, already 48 kHz mono, to a `LiveAudioSink`
   on its queue (inserted restart silence included, so times match the file). The sink only
   yields into bounded `AsyncStream`s (`Constants.Live.maxBufferedChunks`, newest kept):
@@ -504,9 +514,10 @@ In the app: Settings → AI assistants (`MCPSettingsTab`) shows the Claude Code 
 - `id` comes from the LLM: plain `meeting_*.m4a` filename only, no path, no `.partial` (one check,
   `recording(_:in:)`, for every tool taking an id).
 - Live text = `.live.md` finals (10–30 s behind); the volatile text only exists in the app process.
-- `transcribe_file(path, vocabulary?)` (`MCPTranscriber`) → any absolute file path: uploads it with
+- `transcribe_file(path, vocabulary?, speakers?, language?)` (`MCPTranscriber`) → any absolute file path: uploads it with
   the app's settings + keychain key (`vocabulary` = LLM-picked terms, prepended to the glossary), blocks until the job ends, writes `.transcript.json` + `.txt` next to the
-  file (same sidecars as a recording) and returns the text. A file with both sidecars is not re-sent;
+  file (same sidecars as a recording) and returns the text. `language` (ISO code, validated) else
+  `RecordingLanguage.resolve` for that file, else the setting. A file with both sidecars is not re-sent;
   a network error keeps `.transcription-job.json`, so a second call resumes the job.
 
 ## Recordings folder & Library
@@ -526,7 +537,7 @@ Client = `.library.json` `client` if set ("File under client…", a sheet), else
 participant email domain that is neither the user's (`userDomain`: first `isCurrentUser` email of the
 whole Library) nor a webmail. Series = `event.id` before "@" (the `calendarItemIdentifier` shared by
 every occurrence), else the folded title; listed from two different start dates.
-`<rec>.library.json` {pinned, client?} is written only when not default; pin / client update the
+`<rec>.library.json` {pinned, client?, language?} is written only when not default; pin / client update the
 entry in memory (no reload). Like every sidecar it is renamed by `RecordingEditor` (`<base>.*`);
 `groupKey` must know its suffix (`RecordingsMigration`) for that. Search applies to the chosen
 view and is in memory (fields folded for case and accents once at load, every word must match title,
@@ -653,6 +664,7 @@ Swift Testing (`@Test`/`#expect`) in `Tests/`, run by CI on every push/PR/tag:
 - `TranscriptionHintsTests`, `VocabularyPackTests`, `TranscriptTests` (server JSON shape), `SpeakerLabelerTests`,
   `TranscriptRendererTests`, `VoiceActivityRecorderTests`, `RecordingFilesTests`
 - `LiveTranscriptTests` — volatile/final reducer, speaker interleaving, Markdown
+- `RecordingLanguageTests` — title guess (plainly English vs mixed French titles), picked > title > setting
 - `LiveTermCorrectorTests` (fictitious names, `Set` lexicon), `LiveMentionDetectorTests` — respelling, common
   words untouched, no double replacement, "Laurence" ≠ "Laurent", "ou Le Roy"; name variants, directory
   names, whole words, "them" only, cooldown; `LiveTranscriptionCoordinatorTests` — `handle` volatile → final:

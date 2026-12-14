@@ -344,6 +344,8 @@ struct LibraryState: Codable, Sendable, Equatable {
     var pinned = false
     /// Overrides the client guessed from the participants; nil = guessed.
     var client: String?
+    /// Language spoken, picked in the live panel or the Library; nil = guessed (`RecordingLanguage`).
+    var language: String?
 
     static func read(for audio: URL) -> LibraryState {
         (try? JSONDecoder().decode(Self.self, from: Data(contentsOf: RecordingFiles(audio: audio).libraryState)))

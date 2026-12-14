@@ -338,6 +338,8 @@ extension L10n {
     static let liveStatusPreparing = "live.status.preparing".localized
     static let liveStatusPreparingShort = "live.status.preparing.short".localized
     static let liveChangeLanguage = "live.change_language".localized
+    static let liveLanguage = "live.language".localized
+    static let liveLanguageHelp = "live.language.help".localized
     static let livePlaceholderListeningCaption = "live.placeholder.listening.caption".localized
     static let liveStatusRunning = "live.status.running".localized
     static let liveStatusRunningHelp = "live.status.running.help".localized

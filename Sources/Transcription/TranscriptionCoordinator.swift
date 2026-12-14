@@ -111,6 +111,9 @@ final class TranscriptionCoordinator {
     // MARK: - Queue
 
     /// True while `audioURL` is being transcribed or waiting its turn.
+    /// The Transcription setting: the language of recordings with nothing better (`RecordingLanguage`).
+    var defaultLanguage: String { settings.language }
+
     func isPending(_ audioURL: URL) -> Bool {
         current == audioURL || queue.contains(audioURL)
     }
@@ -244,7 +247,9 @@ final class TranscriptionCoordinator {
             "Speakers \(hints.minSpeakers ?? 0)…\(hints.maxSpeakers ?? 0), prompt \(hints.initialPrompt?.count ?? 0) chars"
         )
 
-        let response = try await upload(audioURL, parameters: parameters(hints), client: client)
+        let language = RecordingLanguage.resolve(for: audioURL, fallback: settings.language)
+        Log.transcription.info("Language: \(language, privacy: .public)")
+        let response = try await upload(audioURL, parameters: parameters(hints, language: language), client: client)
         try PendingTranscriptionJob(jobId: response.jobId, submittedAt: Date()).write(to: files.pendingJob)
         apply(.jobCreated(response.jobId))
         return response.jobId
@@ -304,10 +309,10 @@ final class TranscriptionCoordinator {
 
     // MARK: - Parameters
 
-    private func parameters(_ hints: TranscriptionHints) -> TranscriptionRequest {
+    private func parameters(_ hints: TranscriptionHints, language: String) -> TranscriptionRequest {
         TranscriptionRequest(
             model: settings.whisperModel,
-            language: settings.language,
+            language: language,
             computeType: settings.computeType,
             minSpeakers: hints.minSpeakers,
             maxSpeakers: hints.maxSpeakers,
